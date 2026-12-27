@@ -14,6 +14,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download v1.6.0-win-preview.1 --dir dist
+      - name: Prepare Simplified Chinese on this disposable runner
+        shell: powershell
+        run: |
+          $list = Get-WinUserLanguageList
+          if ($list.LanguageTag -notcontains 'zh-CN' -and $list.LanguageTag -notcontains 'zh-Hans-CN') {
+              $list.Add("zh-CN") | Out-Null
+              Set-WinUserLanguageList -LanguageList $list -Force
+          }
+          $after = Get-WinUserLanguageList
+          if ($after.LanguageTag -notcontains 'zh-CN' -and $after.LanguageTag -notcontains 'zh-Hans-CN') {
+              throw "Simplified Chinese is missing"
+          }
       - name: Test offline typing, registration, activation and removal
         shell: pwsh
         run: ./windows/ci.ps1 -Dist ./dist

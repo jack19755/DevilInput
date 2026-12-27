@@ -43,7 +43,7 @@
 | --- | --- |
 | `DevilInput-ComTest.exe` | DLL 导出、COM 类工厂、输入处理器、按键接口及释放后的可卸载状态。 |
 | `DevilInput-ComTest.exe --registered` | 64 位机器 COM 项、TSF 简体中文键盘配置，以及以 COM 创建的服务和按键接口。 |
-| `DevilInput-ComTest.exe --registered --activate` | 另外在测试进程自己的线程中启用并停用 TSF 服务。需要可用的 TSF 环境。 |
+| `DevilInput-ComTest.exe --registered --activate` | 在专用测试环境中切到简体中文，调用系统 ActivateProfile，检查活动键盘及前台按键处理器，结束后停用并尝试恢复原输入语言。 |
 | `DevilInput-ComTest.exe --removed` | 检查本服务的 64 位机器 COM 项已不存在。 |
 
 跨平台编译和 Wine 中的直接加载测试都无法确认真实 Windows 中的签名策略、用户语言列表、候选窗定位或跨应用输入行为。

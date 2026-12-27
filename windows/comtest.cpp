@@ -47,34 +47,79 @@ int keyStatus(bool expectPresent) {
     return fail("Read HKLM class", HRESULT_FROM_WIN32(status));
 }
 
-int activateService(ITfTextInputProcessor* tip) {
-    ComPtr<ITfThreadMgr> manager;
-    HRESULT hr = CoCreateInstance(CLSID_TF_ThreadMgr, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_ITfThreadMgr, manager.out());
-    if (FAILED(hr)) return fail("Create TSF thread manager", hr);
-    TfClientId host = 0;
-    hr = manager->Activate(&host);
-    if (FAILED(hr)) return fail("ITfThreadMgr::Activate", hr);
-
-    ComPtr<ITfClientId> ids;
-    TfClientId client = 0;
-    hr = manager->QueryInterface(IID_ITfClientId, ids.out());
-    if (SUCCEEDED(hr)) hr = ids->GetClientId(kService, &client);
-    if (SUCCEEDED(hr)) hr = tip->Activate(manager.ptr, client);
-    if (SUCCEEDED(hr)) hr = tip->Deactivate();
-    HRESULT closed = manager->Deactivate();
-    if (FAILED(hr)) return fail("Activate/deactivate local TSF service", hr);
-    if (FAILED(closed)) return fail("ITfThreadMgr::Deactivate", closed);
-    std::puts("PASS  TSF Activate / Deactivate on the test thread");
-    return 0;
+// Exercise the OS activation path, never manufacture a TIP client identifier.
+// Run only as an explicit check on the disposable CI desktop.
+void dispatch() {
+    MSG msg{};
+    for (int i=0;i<12;i++) {
+        while (PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        Sleep(12);
+    }
 }
 
-int checkService(ITfTextInputProcessor* tip, bool activate) {
+int activateService(ITfInputProcessorProfileMgr* profiles) {
+    ComPtr<ITfThreadMgr> manager;
+    HRESULT hr=CoCreateInstance(CLSID_TF_ThreadMgr,nullptr,CLSCTX_INPROC_SERVER,
+                                IID_ITfThreadMgr,manager.out());
+    if (FAILED(hr)) return fail("Create TSF thread manager",hr);
+    TfClientId host=0;
+    hr=manager->Activate(&host);
+    if (FAILED(hr)) return fail("ITfThreadMgr::Activate",hr);
+    ComPtr<ITfInputProcessorProfiles> languages;
+    ComPtr<ITfKeystrokeMgr> keys;
+    LANGID previous=0;
+    bool activated=false;
+    auto check=[&]() {
+        hr=manager->QueryInterface(IID_ITfKeystrokeMgr,keys.out());
+        if (FAILED(hr)) return fail("Keystroke manager",hr);
+        hr=profiles->QueryInterface(IID_ITfInputProcessorProfiles,languages.out());
+        if (FAILED(hr)) return fail("Language profiles",hr);
+        hr=languages->GetCurrentLanguage(&previous);
+        if (FAILED(hr)) return fail("GetCurrentLanguage",hr);
+        if (previous!=kLanguage) {
+            hr=languages->ChangeCurrentLanguage(kLanguage);
+            if (FAILED(hr)) return fail("ChangeCurrentLanguage",hr);
+            dispatch();
+        }
+        hr=profiles->ActivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kService,kProfile,nullptr,0);
+        if (hr!=S_OK) return fail("ActivateProfile",hr);
+        activated=true;
+        TF_INPUTPROCESSORPROFILE p{};
+        CLSID foreground{};
+        for(int i=0;i<12;i++) {
+            dispatch();
+            hr=profiles->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD,&p);
+            if (hr!=S_OK || !IsEqualCLSID(p.clsid,kService) ||
+                p.langid!=kLanguage || !IsEqualGUID(p.guidProfile,kProfile)) continue;
+            hr=keys->GetForeground(&foreground);
+            if(hr==S_OK && IsEqualCLSID(foreground,kService)) {
+                std::puts("PASS  Windows TSF selected DevilInput as its foreground key sink");
+                return 0;
+            }
+        }
+        std::fprintf(stderr,"Active class %08lx foreground %08lx\n",p.clsid.Data1,foreground.Data1);
+        return fail("Active keyboard and foreground service",hr);
+    };
+    int result=check();
+    if (activated) {
+        hr=profiles->DeactivateProfile(TF_PROFILETYPE_INPUTPROCESSOR,kLanguage,kService,kProfile,nullptr,0);
+        if (FAILED(hr)) result=fail("DeactivateProfile",hr);
+    }
+    if (previous && previous!=kLanguage) languages->ChangeCurrentLanguage(previous);
+    HRESULT closed=manager->Deactivate();
+    if (FAILED(closed)) return fail("ITfThreadMgr::Deactivate",closed);
+    return result;
+}
+
+int checkService(ITfTextInputProcessor* tip) {
     ComPtr<ITfKeyEventSink> keys;
     HRESULT hr = tip->QueryInterface(IID_ITfKeyEventSink, keys.out());
     if (FAILED(hr) || !keys.ptr) return fail("Query ITfKeyEventSink", hr);
     std::puts("PASS  ITfTextInputProcessor and ITfKeyEventSink");
-    return activate ? activateService(tip) : 0;
+    return 0;
 }
 
 int registered(bool activate) {
@@ -93,10 +138,11 @@ int registered(bool activate) {
     ComPtr<ITfTextInputProcessor> tip;
     hr = CoCreateInstance(kService, nullptr, CLSCTX_INPROC_SERVER, IID_ITfTextInputProcessor, tip.out());
     if (FAILED(hr) || !tip.ptr) return fail("CoCreateInstance(service)", hr);
-    return checkService(tip.ptr, activate);
+    if (checkService(tip.ptr)) return 1;
+    return activate ? activateService(profiles.ptr) : 0;
 }
 
-int direct(bool activate) {
+int direct() {
     std::wstring path(32768, L'\0');
     DWORD len = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
     if (!len || len >= path.size()) return fail("Read test executable path");
@@ -124,7 +170,7 @@ int direct(bool activate) {
         hr = factory->CreateInstance(nullptr, IID_ITfTextInputProcessor, tip.out());
         if (FAILED(hr) || !tip.ptr) return fail("CreateInstance(service)", hr);
         if (canUnload() != S_FALSE) return fail("Module should be in use");
-        if (checkService(tip.ptr, activate)) return 1;
+        if (checkService(tip.ptr)) return 1;
     }
     HRESULT hr = canUnload();
     if (hr != S_OK) return fail("DllCanUnloadNow after Release", hr);
@@ -141,13 +187,14 @@ int wmain(int argc, wchar_t** argv) {
         if (!std::wcscmp(argv[i], L"--registered")) viaCom = true;
         else if (!std::wcscmp(argv[i], L"--activate")) activate = true;
         else {
-            std::fputs("Usage: comtest [--registered] [--activate] | --removed\n", stderr);
+            std::fputs("Usage: DevilInput-ComTest [--registered [--activate] | --removed]\n", stderr);
             return 2;
         }
     }
+    if (activate && !viaCom) return 2;
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) return fail("CoInitializeEx", hr);
-    int result = viaCom ? registered(activate) : direct(activate);
+    int result = viaCom ? registered(activate) : direct();
     CoUninitialize();
     return result;
 }

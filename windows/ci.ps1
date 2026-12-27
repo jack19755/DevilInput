@@ -62,7 +62,16 @@ try {
             }
         }
         $stage = 'Registered COM class and TSF profile'
-        Invoke-TestExe $com @('--registered')
+        # The language settings update and TSF registration propagate asynchronously.
+        for ($attempt = 1; $attempt -le 6; $attempt++) {
+            try {
+                Invoke-TestExe $com @('--registered')
+                break
+            } catch {
+                if ($attempt -eq 6 -or $_.Exception.Message -notmatch '0x80004005') { throw }
+                Start-Sleep -Seconds 1
+            }
+        }
         $stage = 'Windows TSF activation'
         Invoke-TestExe $com @('--registered','--activate')
         $stage = 'Repeated registration'
