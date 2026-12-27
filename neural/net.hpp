@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Conditional character LM. Row 0 is the boundary, not a candidate.
 #pragma once
+#include <filesystem>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -97,7 +98,7 @@ struct Net {
         if(!out) throw std::runtime_error("Model write failed");
     }
     void load(const std::string& path, int extra=0, uint32_t format=MAGIC){
-        std::ifstream in(path,std::ios::binary);
+        std::ifstream in(std::filesystem::u8path(path),std::ios::binary);
         auto read=[&](auto &v){
             if(!in.read(reinterpret_cast<char*>(&v),sizeof(v)))
                 throw std::runtime_error("Short model");

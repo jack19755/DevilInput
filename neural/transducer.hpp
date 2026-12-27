@@ -3,6 +3,7 @@
 // Hanzi token. Hierarchical softmax partitions the outputs by reading to
 // reduce the cost of normalizing over 8830 classes. No gold reading in x.
 #pragma once
+#include <filesystem>
 #include "net.hpp"
 #include <string_view>
 
@@ -112,7 +113,7 @@ struct Model {
         if(!file)throw std::runtime_error("Cannot save noisy model");
     }
     void load(const char* path,int direction){
-        std::ifstream file(path,std::ios::binary);
+        std::ifstream file(std::filesystem::u8path(path),std::ios::binary);
         auto read=[&](auto& x){
             if(!file.read(reinterpret_cast<char*>(&x),sizeof x))
                 throw std::runtime_error("Incomplete noisy model");

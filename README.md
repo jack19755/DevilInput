@@ -2,7 +2,11 @@
 
 Ubuntu GNOME 桌面的离线中文拼音输入法，基于 IBus。支持全拼、简拼、同音消歧、多处错拼纠正和简繁切换。首装时可下载发行包和缺少的系统依赖，日常打字完全在本机运行。
 
-## 一键安装
+## Windows x64 预览版
+
+[Windows 安装包与免安装试打工具](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0-win-preview.1) · [安装、操作与构建说明](windows/README.md)。使用 Windows TSF，随包提供词库和模型。预览版尚未签名，部分 Windows 环境会限制加载。
+
+## Ubuntu 一键安装
 
 在 Ubuntu 的 GNOME 桌面终端中，以普通用户运行下列命令。安装包已带训练好的模型、拼音词库和推断库，无需重新训练。默认安装到当前用户目录，安装完成后重连 IBus，保留之前选中的输入法。
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One-edit keyboard channel + local syllable trigram model.
 #pragma once
+#include <filesystem>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -29,7 +30,7 @@ struct Speller {
     std::unordered_map<uint32_t,float> trigram;
     std::array<std::string,26> neighbors;
     Speller(const char* filename,const unsigned char* digest){
-        std::ifstream file(filename,std::ios::binary);
+        std::ifstream file(std::filesystem::u8path(filename),std::ios::binary);
         auto read=[&](auto& x){
             if(!file.read(reinterpret_cast<char*>(&x),sizeof(x)))
                 throw std::runtime_error("Incomplete spelling model");
