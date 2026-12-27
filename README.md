@@ -1,21 +1,58 @@
 # 混世魔王 1.6.0
 
-适用于本机 Ubuntu 24.04、GNOME 桌面和 IBus 的离线拼音输入法。显示名为「混世魔王」，内部名称为 `hunshimowang`，中文状态用「魔」标记。
+Ubuntu GNOME 桌面的离线中文拼音输入法，基于 IBus。支持全拼、简拼、同音消歧、多处错拼纠正和简繁切换。首装时可下载发行包和缺少的系统依赖，日常打字完全在本机运行。
+
+## 一键安装
+
+在 Ubuntu 的 GNOME 桌面终端中，以普通用户运行下列命令。安装包已带训练好的模型、拼音词库和推断库，无需重新训练。默认安装到当前用户目录，安装完成后重连 IBus，保留之前选中的输入法。
+
+```bash
+wget -qO- https://github.com/jack19755/DevilInput/releases/download/v1.6.0/install.sh | bash
+```
+
+按 **Super + 空格** 切到「混世魔王」。重连会让输入短暂停顿，请先完成正在编辑的拼音。脚本仅在安装缺少的 Ubuntu 依赖时通过 `sudo` 调用 APT，请勿对整个脚本使用 `sudo`。需要先阅读脚本时，可查看 [install.sh](install.sh) 和 [setup.sh](setup.sh)。
+
+### 离线安装和卸载
+
+从 [v1.6.0 发布页](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0) 下载下列文件。GitHub 自动生成的 Source code 包不包含模型。
+
+| 文件 | 用途 |
+| --- | --- |
+| [DevilInput-1.6.0-ubuntu.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/DevilInput-1.6.0-ubuntu.tar.gz) | 完整安装包，普通用户只需这一份 |
+| [DevilInput-1.6.0-models.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/DevilInput-1.6.0-models.tar.gz) | 单独的训练权重、统计词库、字音表及元数据，适合已有同版本源码的开发者 |
+| [install.sh](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/install.sh) | 自动下载并核对完整包的 SHA-256，也可以读取本地归档 |
+| [SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/SHA256SUMS) | 发布附件的 SHA-256 校验值 |
+
+如果已经装好系统依赖，可以把完整包和 SHA256SUMS 放在同一目录，从该目录执行下列命令。只有第一行校验成功才继续解压。
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS &&
+tar -xzf DevilInput-1.6.0-ubuntu.tar.gz &&
+cd DevilInput-1.6.0 &&
+bash setup.sh --offline
+```
+
+也可把 `install.sh` 和完整安装包放在同一目录，执行 `bash install.sh --offline`。在解压后的目录使用 `bash setup.sh --check` 只运行自检，`bash setup.sh --no-restart` 会在注销并重新登录后生效，`bash setup.sh --uninstall` 可卸载当前用户的输入法，保留系统软件包。离线模式不会运行 APT，缺包时会显示缺少的依赖。
+
+### 系统要求
+
+- Ubuntu GNOME 桌面及当前用户的 IBus 服务。已在 Ubuntu 24.04 amd64 验证模型加载和键盘输入。Ubuntu 22.04 的 libpinyin 13 和配套词库做过隔离解码测试，其他版本或架构未做完整桌面测试。
+- amd64 随包提供推断库。arm64 会使用 `g++` 在临时目录编译推断库，复用同一套权重。安装时会核对 libpinyin 数据格式，不兼容时会在更改输入源前停止。
+- 依赖包括 `ibus`、`ibus-libpinyin`、`libpinyin-data`、`gir1.2-ibus-1.0`、`python3-gi`、`gsettings-desktop-schemas`、`libopencc1.1`、`libopencc-data` 和 `libstdc++6`。系统拼音数据和共享库由 APT 管理。
 
 ## 从源码准备运行环境
 
-此仓库提供引擎源码、训练脚本、模型参数摘要、测试和文档。安装前还需要本地词库、模型权重和编译后的推断库。Git 仓库不包含这些运行资源，也不包含原始训练数据。
-
-如果已有同版本的完整本地归档，把 `HunshiMowang-1.6.0.zip` 放在仓库的上一级目录。在刚克隆的仓库根目录运行以下命令，使用 `unzip` 恢复运行数据，再用 `g++` 编译推断库。系统依赖和安装方式见下方的「管理」。
+将模型包和 SHA256SUMS 放在同版本源码目录中。核对摘要后只导入运行资源，再编译推断库。
 
 ```bash
-unzip -n -j ../HunshiMowang-1.6.0.zip 'HunshiMowang/*.nn' 'HunshiMowang/*.bin' \
-    HunshiMowang/language.sqlite HunshiMowang/usage.json
-./neural/build.sh
-/usr/bin/python3 -IB -m unittest discover -s tests -p 'test_*.py'
+sha256sum --check --ignore-missing SHA256SUMS &&
+tar -xzf DevilInput-1.6.0-models.tar.gz --strip-components=1 --wildcards \
+  'DevilInput-1.6.0-models/*.nn' 'DevilInput-1.6.0-models/*.bin' \
+  'DevilInput-1.6.0-models/language.sqlite' 'DevilInput-1.6.0-models/usage.json' &&
+bash setup.sh
 ```
 
-如需自行训练，请从[模型说明](MODEL.md)和[词库重建步骤](docs/1.2评测与重建.md)开始，按版本准备对应的公开数据快照与分区。最新模型见[整句消歧评测与重建](docs/1.6整句消歧评测.md)。
+来源和许可见 [NOTICE.md](NOTICE.md)。如需自行训练，请从[模型说明](MODEL.md)和[词库重建步骤](docs/1.2评测与重建.md)开始，按版本准备对应的公开数据快照与分区。最新模型见[整句消歧评测与重建](docs/1.6整句消歧评测.md)。
 
 ## 整句同音消歧
 

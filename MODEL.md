@@ -115,6 +115,6 @@ HundredCV-Chat 快照 cece0fa1b87a8c3fdb08a7c45852863fea7ddfab，数据卡标注
 - [CrossWOZ](https://github.com/thu-coai/CrossWOZ) 和 [OpenAssistant OASST1](https://huggingface.co/datasets/OpenAssistant/oasst1) 的中文用户发言。按角色筛选、清洗并按对话划分，署名与 Apache 2.0 许可见源码包 `corpus/chat/`。
 - [Python 3.12.6 中文文档](https://docs.python.org/zh-cn/3.12/archives/)、[Kubernetes 1.34 简中概念文档](https://github.com/kubernetes/website/tree/6328c9c8f33fb88f1aad816bc9e4911da9f3678b/content/zh-cn/docs/concepts)、[清华 THUOCL_IT](https://github.com/thunlp/THUOCL/tree/a30ce79d895d01ab5132a5c74c29703ff7efb4cc)。提取正文、移除代码及导航、筛选纯中文术语。署名、修改说明和 PSF、CC BY 4.0、MIT 许可见源码包 `corpus/tech/`。
 - 词组读音复用 [iDvel/rime-ice](https://github.com/iDvel/rime-ice/tree/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9/cn_dicts) 基础表，感谢维护者及上游作者，项目采用 GPL-3.0。系统 ibus-libpinyin 的本地流行词仅用于对照。网络词与原创句子详见源码包 `corpus/web/`。人工技术词和主题先验见 `corpus/local/`。
-- 供个人本机使用。原始外部语料不随源码包分发。再分发模型前应另核对各来源的署名、许可、上游数据与派生物要求。
+- 模型与词库随 GitHub Release 提供，原始外部语料不随包分发。来源、署名、许可与处理方式见发行包的 [NOTICE.md](NOTICE.md)。
 
 模型 SHA-256 为 `a7a71f80d5299a4b25a0f4d7c799cfd210d648af88506274ced2ed059d1e2a7a`。数据库 metadata 表保留了各分区和种子文件的校验值。源码包中另有 `language.json` 和 `docs/1.2评测与重建.md`。

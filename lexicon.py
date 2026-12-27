@@ -1,4 +1,4 @@
-"""Local libpinyin 2.8 ABI. Only immutable system tables and transient state."""
+"""Ubuntu libpinyin ABIs 13 and 15. Only system tables and transient state."""
 import ctypes as C
 import os
 from pathlib import Path
@@ -15,7 +15,27 @@ from spelling import Speller, preferences, edit_kind, COMMON
 SYSTEM = Path('/usr/lib') / sysconfig.get_config_var('MULTIARCH') / 'libpinyin/data'
 EXTRA = Path('/usr/share/ibus-libpinyin')
 P, S, U, I, Z, B = C.c_void_p, C.c_char_p, C.c_uint, C.c_int, C.c_size_t, C.c_bool
-lib = C.CDLL('libpinyin.so.15')
+
+
+def pinyin_abi(header):
+    """Select the library *and* sort convention matching the installed tables."""
+    # Jammy 2.6 uses enum value 2 for length + spelling length + frequency.
+    # Noble 2.8 and Resolute 2.10 use a bit mask and exclude longer completions.
+    # The two table formats are incompatible even if both libraries exist.
+    formats = {'6': (13, 2), '7': (15, 2 | 4 | 8 | 16)}
+    version = next((line.partition(':')[2].strip() for line in header
+                    if line.startswith('binary format version:')), None)
+    if version not in formats:
+        raise RuntimeError(f'Unsupported libpinyin-data binary format: {version!r}')
+    return formats[version]
+
+
+try:
+    TABLE_HEADER = (SYSTEM / 'table.conf').read_text().splitlines()
+except FileNotFoundError as error:
+    raise FileNotFoundError('libpinyin-data is required') from error
+PINYIN_ABI, SORT = pinyin_abi(TABLE_HEADER)
+lib = C.CDLL(f'libpinyin.so.{PINYIN_ABI}')
 glib = C.CDLL('libglib-2.0.so.0')
 
 
@@ -52,9 +72,6 @@ end = api('end_add_phrases', None, P)
 
 INCOMPLETE, DIVIDE, RESPLIT, ADJUST = 8, 128, 256, 512
 CORRECT = 0xff << 21
-# Sentence candidates, then phrase length, spelling length and frequency.
-# Exclude completions that train the unigram model on selection.
-SORT = 2 | 4 | 8 | 16
 SHORT = {'hsmw': '混世魔王', 'nh': '你好', 'zg': '中国', 'xiexie': '谢谢',
          'xx': '谢谢', 'zj': '再见', 'srf': '输入法', 'pysrf': '拼音输入法'}
 
@@ -84,14 +101,11 @@ class OpenCC:
 class Dictionary:
     """One shared read-only model. No contact with the existing IME's userdir."""
     def __init__(self):
-        if not (SYSTEM / 'table.conf').is_file():
-            raise FileNotFoundError('libpinyin-data is required')
         # Seed only the format header expected by libpinyin's UserTableInfo.
         # Never point it at a persistent profile, even during error recovery.
         with tempfile.TemporaryDirectory(prefix='hsmw-', dir=os.getenv('XDG_RUNTIME_DIR')) as temp:
             fields = ('binary format version:', 'model data version:', 'database format:')
-            header = (SYSTEM / 'table.conf').read_text().splitlines()
-            metadata = [line for line in header if line.startswith(fields)]
+            metadata = [line for line in TABLE_HEADER if line.startswith(fields)]
             (Path(temp) / 'user.conf').write_text('\n'.join(metadata) + '\n')
             self.context = init(os.fsencode(SYSTEM), os.fsencode(temp))
             if not self.context:

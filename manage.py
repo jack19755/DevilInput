@@ -6,6 +6,7 @@ import os
 import shlex
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 from xml.etree import ElementTree as ET
@@ -235,7 +236,12 @@ def update(install, now):
             try:
                 fn(*args)
             except Exception as failure:
-                error.add_note(f'Rollback failed: {failure}')
+                detail = f'Rollback failed: {failure}'
+                if hasattr(error, 'add_note'):
+                    error.add_note(detail)
+                else:  # Python 3.10 on Ubuntu 22.04
+                    error.__notes__ = getattr(error, '__notes__', []) + [detail]
+                    print(detail, file=sys.stderr)
 
         def restore(path, data):
             if data is None:

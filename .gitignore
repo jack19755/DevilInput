@@ -10,3 +10,7 @@ __pycache__/
 *.so
 *.sqlite
 *.sqlite-*
+
+# Local copies of the published Release assets
+/DevilInput-*.tar.gz
+/SHA256SUMS
