@@ -42,11 +42,11 @@ bash setup.sh --offline
 
 ## 从源码准备运行环境
 
-将模型包和 SHA256SUMS 放在同版本源码目录中。核对摘要后只导入运行资源，再编译推断库。
+开发者可以从干净的同版本源码目录恢复单独的模型包。把 `DevilInput-1.6.0-models.tar.gz` 和 `SHA256SUMS` 放到源码目录**上一级**，发行附件的清单要与解压后的包内清单分开。然后在源码根目录执行以下命令。脚本会在临时目录编译推断库，复用现成模型。
 
 ```bash
-sha256sum --check --ignore-missing SHA256SUMS &&
-tar -xzf DevilInput-1.6.0-models.tar.gz --strip-components=1 --wildcards \
+(cd .. && sha256sum --check --ignore-missing SHA256SUMS) &&
+tar -xzf ../DevilInput-1.6.0-models.tar.gz --strip-components=1 --wildcards \
   'DevilInput-1.6.0-models/*.nn' 'DevilInput-1.6.0-models/*.bin' \
   'DevilInput-1.6.0-models/language.sqlite' 'DevilInput-1.6.0-models/usage.json' &&
 bash setup.sh
