@@ -1,0 +1,51 @@
+{
+  "metrics": {
+    "all": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 852,
+      "new1": 455,
+      "new5": 598,
+      "old1": 455,
+      "old5": 598
+    },
+    "cn.txt": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 833,
+      "new1": 444,
+      "new5": 587,
+      "old1": 444,
+      "old5": 587
+    },
+    "sentence-collector.txt": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 19,
+      "new1": 11,
+      "new5": 11,
+      "old1": 11,
+      "old5": 11
+    },
+    "word/再": {
+      "n": 13,
+      "new1": 5,
+      "old1": 5
+    },
+    "word/在": {
+      "n": 76,
+      "new1": 74,
+      "old1": 74
+    }
+  },
+  "source": "899fc6fb05cfd239b1c0c33f954a53d3482eb90dafe6377353c5e05b5403145c"
+}

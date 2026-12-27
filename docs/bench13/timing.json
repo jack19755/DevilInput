@@ -1,0 +1,17 @@
+{
+  "v12": {
+    "count": 260,
+    "wall_median_ms": 4.919,
+    "wall_p95_ms": 15.927,
+    "cpu_median_ms": 4.731,
+    "cpu_p95_ms": 14.67
+  },
+  "v13": {
+    "count": 260,
+    "wall_median_ms": 4.931,
+    "wall_p95_ms": 18.185,
+    "cpu_median_ms": 4.829,
+    "cpu_p95_ms": 16.988
+  },
+  "process_peak_rss_KiB": 74936
+}

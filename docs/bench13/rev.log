@@ -1,0 +1,7 @@
+rev tokens=2435824 sequences=236362 vocab=8831 groups=413
+rev epoch=1 dev_tokens=265797 nll=0.222692 token_accuracy=0.937294 saved seconds=36.4606
+rev epoch=2 dev_tokens=265797 nll=0.198193 token_accuracy=0.943652 saved seconds=65.7619
+rev epoch=3 dev_tokens=265797 nll=0.188662 token_accuracy=0.946192 saved seconds=96.0131
+rev epoch=4 dev_tokens=265797 nll=0.183317 token_accuracy=0.947482 saved seconds=124.519
+rev epoch=5 dev_tokens=265797 nll=0.180366 token_accuracy=0.948107 saved seconds=152.245
+rev epoch=6 dev_tokens=265797 nll=0.178569 token_accuracy=0.948875 saved seconds=180.197

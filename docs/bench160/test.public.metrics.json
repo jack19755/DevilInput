@@ -1,0 +1,94 @@
+{
+  "input_digest": "932f36c9aa7414143b8120e7af15fb23417f918feb31c50cc584745aeec51a92",
+  "metrics": {
+    "all": {
+      "changed": 142,
+      "changed5": 218,
+      "gain": 54,
+      "gain5": 47,
+      "loss": 5,
+      "loss5": 1,
+      "n": 852,
+      "new1": 504,
+      "new5": 644,
+      "old1": 455,
+      "old5": 598
+    },
+    "length/10-12": {
+      "changed": 43,
+      "changed5": 62,
+      "gain": 15,
+      "gain5": 12,
+      "loss": 1,
+      "loss5": 1,
+      "n": 163,
+      "new1": 83,
+      "new5": 110,
+      "old1": 69,
+      "old5": 99
+    },
+    "length/13+": {
+      "changed": 9,
+      "changed5": 13,
+      "gain": 2,
+      "gain5": 3,
+      "loss": 1,
+      "loss5": 0,
+      "n": 25,
+      "new1": 9,
+      "new5": 12,
+      "old1": 8,
+      "old5": 9
+    },
+    "length/5-9": {
+      "changed": 90,
+      "changed5": 143,
+      "gain": 37,
+      "gain5": 32,
+      "loss": 3,
+      "loss5": 0,
+      "n": 664,
+      "new1": 412,
+      "new5": 522,
+      "old1": 378,
+      "old5": 490
+    },
+    "sentence/all": {
+      "changed": 142,
+      "changed5": 218,
+      "gain": 54,
+      "gain5": 47,
+      "loss": 5,
+      "loss5": 1,
+      "n": 852,
+      "new1": 504,
+      "new5": 644,
+      "old1": 455,
+      "old5": 598
+    },
+    "sentence/public": {
+      "changed": 142,
+      "changed5": 218,
+      "gain": 54,
+      "gain5": 47,
+      "loss": 5,
+      "loss5": 1,
+      "n": 852,
+      "new1": 504,
+      "new5": 644,
+      "old1": 455,
+      "old5": 598
+    }
+  },
+  "model": "f0b0a7727c8044cbcd79144380b725f87323da41cefc2bc4a3445423ad7f8779",
+  "query_ms": {
+    "new": {
+      "median": 7.322,
+      "p95": 14.52
+    },
+    "old": {
+      "median": 6.423,
+      "p95": 13.108
+    }
+  }
+}

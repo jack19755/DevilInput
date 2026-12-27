@@ -1,0 +1,120 @@
+{
+  "input_digest": "79c2d8f70e837550b2b774f88863b2d60f923ce354b195477b04ae89468f7ff4",
+  "metrics": {
+    "all": {
+      "changed": 115,
+      "changed5": 149,
+      "gain": 67,
+      "gain5": 43,
+      "loss": 1,
+      "loss5": 0,
+      "n": 480,
+      "new1": 336,
+      "new5": 379,
+      "old1": 270,
+      "old5": 336
+    },
+    "length/10-12": {
+      "changed": 37,
+      "changed5": 47,
+      "gain": 22,
+      "gain5": 15,
+      "loss": 0,
+      "loss5": 0,
+      "n": 132,
+      "new1": 91,
+      "new5": 100,
+      "old1": 69,
+      "old5": 85
+    },
+    "length/13+": {
+      "changed": 44,
+      "changed5": 57,
+      "gain": 22,
+      "gain5": 15,
+      "loss": 1,
+      "loss5": 0,
+      "n": 168,
+      "new1": 109,
+      "new5": 123,
+      "old1": 88,
+      "old5": 108
+    },
+    "length/5-9": {
+      "changed": 34,
+      "changed5": 45,
+      "gain": 23,
+      "gain5": 13,
+      "loss": 0,
+      "loss5": 0,
+      "n": 180,
+      "new1": 136,
+      "new5": 156,
+      "old1": 113,
+      "old5": 143
+    },
+    "sentence/all": {
+      "changed": 115,
+      "changed5": 149,
+      "gain": 67,
+      "gain5": 43,
+      "loss": 1,
+      "loss5": 0,
+      "n": 480,
+      "new1": 336,
+      "new5": 379,
+      "old1": 270,
+      "old5": 336
+    },
+    "sentence/assistant": {
+      "changed": 36,
+      "changed5": 49,
+      "gain": 17,
+      "gain5": 7,
+      "loss": 0,
+      "loss5": 0,
+      "n": 160,
+      "new1": 106,
+      "new5": 125,
+      "old1": 89,
+      "old5": 118
+    },
+    "sentence/casual": {
+      "changed": 61,
+      "changed5": 77,
+      "gain": 36,
+      "gain5": 29,
+      "loss": 1,
+      "loss5": 0,
+      "n": 160,
+      "new1": 94,
+      "new5": 109,
+      "old1": 59,
+      "old5": 80
+    },
+    "sentence/followup": {
+      "changed": 18,
+      "changed5": 23,
+      "gain": 14,
+      "gain5": 7,
+      "loss": 0,
+      "loss5": 0,
+      "n": 160,
+      "new1": 136,
+      "new5": 145,
+      "old1": 122,
+      "old5": 138
+    }
+  },
+  "model": "f0b0a7727c8044cbcd79144380b725f87323da41cefc2bc4a3445423ad7f8779",
+  "query_ms": {
+    "new": {
+      "median": 10.535,
+      "p95": 21.896
+    },
+    "old": {
+      "median": 9.525,
+      "p95": 18.442
+    }
+  }
+}

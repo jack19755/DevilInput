@@ -1,0 +1,34 @@
+{
+  "chat.test.txt": {
+    "dialogues_scanned": 10000,
+    "utterances_scanned": 29008,
+    "filtered": 6076,
+    "lines": 8000,
+    "hanzi": 89923,
+    "duplicate": 267,
+    "reserve": 14665,
+    "sha256": "9725df24ce0396bb924883126a6248ec60f5d30977e0f048932e2f266cd2fba2",
+    "source_sha256": "cf8757587bdb8f360cc94fc38baadf9e185bad65a26155527a8430c048676016"
+  },
+  "chat.dev.txt": {
+    "dialogues_scanned": 20000,
+    "utterances_scanned": 56917,
+    "lines": 8000,
+    "hanzi": 90918,
+    "filtered": 12011,
+    "duplicate": 1483,
+    "reserve": 35423,
+    "sha256": "233a7445af67fef87a80f4633fb2f5c73af71d1e366364c6b6812a189f456d8f",
+    "source_sha256": "5cc27e7ac3447c5a31386178f82ff01cab56e27827445ef8d429809301491759"
+  },
+  "chat.txt": {
+    "dialogues_scanned": 394290,
+    "utterances_scanned": 1519326,
+    "lines": 1098498,
+    "hanzi": 13000004,
+    "filtered": 329334,
+    "duplicate": 91494,
+    "sha256": "1274d58a8267507628b478b10f1850f2cff9696e32351ed0ddcc0df0e5acd7b5",
+    "source_sha256": "69ae56c57ac523acdfcb92bbe733b673600c3b71c8f9db9c898eb00c2c0d07c8"
+  }
+}

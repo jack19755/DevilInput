@@ -1,0 +1,253 @@
+{
+  "metrics": {
+    "all": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 640,
+      "off_top1": 551,
+      "off_top5": 615,
+      "on_top1": 551,
+      "on_top5": 615
+    },
+    "input/full": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 640,
+      "off_top1": 551,
+      "off_top5": 615,
+      "on_top1": 551,
+      "on_top5": 615
+    },
+    "left/13-20": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 121,
+      "off_top1": 109,
+      "off_top5": 121,
+      "on_top1": 109,
+      "on_top5": 121
+    },
+    "left/21-32": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 75,
+      "off_top1": 64,
+      "off_top5": 75,
+      "on_top1": 64,
+      "on_top5": 75
+    },
+    "left/7-12": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 164,
+      "off_top1": 143,
+      "off_top5": 163,
+      "on_top1": 143,
+      "on_top5": 163
+    },
+    "sentence/all": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 280,
+      "off_top1": 235,
+      "off_top5": 256,
+      "on_top1": 235,
+      "on_top5": 256
+    },
+    "sentence/clean": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 280,
+      "off_top1": 235,
+      "off_top5": 256,
+      "on_top1": 235,
+      "on_top5": 256
+    },
+    "sentence/domain/chat": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 33,
+      "off_top5": 37,
+      "on_top1": 33,
+      "on_top5": 37
+    },
+    "sentence/domain/daily": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 160,
+      "off_top1": 145,
+      "off_top5": 152,
+      "on_top1": 145,
+      "on_top5": 152
+    },
+    "sentence/domain/tatoeba": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 24,
+      "off_top5": 31,
+      "on_top1": 24,
+      "on_top5": 31
+    },
+    "sentence/domain/tech": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 33,
+      "off_top5": 36,
+      "on_top1": 33,
+      "on_top5": 36
+    },
+    "task/clean": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 640,
+      "off_top1": 551,
+      "off_top5": 615,
+      "on_top1": 551,
+      "on_top5": 615
+    },
+    "word/all": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 360,
+      "off_top1": 316,
+      "off_top5": 359,
+      "on_top1": 316,
+      "on_top5": 359
+    },
+    "word/clean": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 360,
+      "off_top1": 316,
+      "off_top5": 359,
+      "on_top1": 316,
+      "on_top5": 359
+    },
+    "word/domain/chat": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 120,
+      "off_top1": 114,
+      "off_top5": 120,
+      "on_top1": 114,
+      "on_top5": 120
+    },
+    "word/domain/tatoeba": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 120,
+      "off_top1": 96,
+      "off_top5": 119,
+      "on_top1": 96,
+      "on_top5": 119
+    },
+    "word/domain/tech": {
+      "changed1": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 120,
+      "off_top1": 106,
+      "off_top5": 120,
+      "on_top1": 106,
+      "on_top5": 120
+    }
+  },
+  "plan_sha256": [
+    "188c95c83d594a01e0f106d0e893cc2c21cba142595c29b178c575a186ee40c8",
+    "872d690534f7fe3cb372bca7fddca3d5180a897288c576b388e5220cdae75791"
+  ],
+  "recipe": "hsmw-raw-keys-v1-20261227",
+  "split": "dev",
+  "timing": {
+    "sentence/off": {
+      "median_ms": 22.108,
+      "n": 280,
+      "p95_ms": 45.815
+    },
+    "sentence/on": {
+      "median_ms": 19.934,
+      "n": 280,
+      "p95_ms": 42.231
+    },
+    "word/off": {
+      "median_ms": 5.335,
+      "n": 360,
+      "p95_ms": 11.557
+    },
+    "word/on": {
+      "median_ms": 5.024,
+      "n": 360,
+      "p95_ms": 11.61
+    }
+  }
+}

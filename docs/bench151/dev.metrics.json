@@ -1,0 +1,63 @@
+{
+  "metrics": {
+    "all": {
+      "changed": 8,
+      "gain": 7,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 399,
+      "new1": 275,
+      "new5": 315,
+      "old1": 268,
+      "old5": 315
+    },
+    "chat.dev.txt": {
+      "changed": 5,
+      "gain": 5,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 118,
+      "new1": 96,
+      "new5": 101,
+      "old1": 91,
+      "old5": 101
+    },
+    "daily.dev.txt": {
+      "changed": 1,
+      "gain": 1,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 45,
+      "new1": 34,
+      "new5": 40,
+      "old1": 33,
+      "old5": 40
+    },
+    "tatoeba.dev.txt": {
+      "changed": 2,
+      "gain": 1,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 236,
+      "new1": 145,
+      "new5": 174,
+      "old1": 144,
+      "old5": 174
+    },
+    "word/再": {
+      "n": 99,
+      "new1": 78,
+      "old1": 70
+    },
+    "word/在": {
+      "n": 300,
+      "new1": 299,
+      "old1": 299
+    }
+  },
+  "source": "b5a630d51c49290c4eecf6bed660fd0808faae263ea26298f30354be9862ca3d"
+}

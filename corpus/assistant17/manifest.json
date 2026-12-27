@@ -1,0 +1,49 @@
+{
+  "sources": {
+    "rounds": {
+      "file": "BAAI/COIG/resolve/9f25758ec94f82762fb9c09a5c60e908cfb83632/counterfactural_correction_multi_round_chat.tar.gz",
+      "sha256": "f70e41f68675a2bd8764039f3f00c99e7ff026cb3c1e9d75ce1ce95af60be690",
+      "counts": {
+        "groups": 13649,
+        "prompts": 68229,
+        "train_rows": 51244,
+        "train_han": 1242472,
+        "test_rows": 759,
+        "test_han": 18019,
+        "dev_rows": 698,
+        "dev_han": 16809
+      }
+    },
+    "translated": {
+      "file": "BAAI/COIG/resolve/9f25758ec94f82762fb9c09a5c60e908cfb83632/translated_instructions.jsonl",
+      "sha256": "3c013e188bdb2233d1f4fb7913f9476b18d34346bf1cae0d352945b9d1c6b28b",
+      "counts": {
+        "groups": 66858,
+        "prompts": 66858,
+        "train_rows": 29110,
+        "train_han": 1611108,
+        "test_rows": 426,
+        "test_han": 23620,
+        "dev_rows": 430,
+        "dev_han": 24158
+      }
+    }
+  },
+  "outputs": {
+    "prompt.test.txt": {
+      "sha256": "b56cccde1c280b58dcd464a2f0f95815fc9650a1b651b021acec647c202eef77",
+      "rows": 1185,
+      "han": 41639
+    },
+    "prompt.dev.txt": {
+      "sha256": "984fcfb89f2f3a150749f8a540b340cf4a6557b01b7affcde442936c8696d838",
+      "rows": 1128,
+      "han": 40967
+    },
+    "prompt.txt": {
+      "sha256": "3abf53f79e21c709cba59650a6a6c02174318e20215f749dc9004b0f46723a6f",
+      "rows": 80354,
+      "han": 2853580
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "surfaces": 38611,
+  "it_overlap": 12735,
+  "local": 201737,
+  "future": 145118,
+  "distant": 35682,
+  "readings": 38759,
+  "general": 32038,
+  "it": 6326,
+  "custom": 395,
+  "codes": 34150,
+  "homophones": 3326,
+  "char_contexts": 102150,
+  "splits": {
+    "tatoeba.test.txt": {
+      "input": 22756,
+      "rows": 22564,
+      "chars": 232099,
+      "sha256": "8fa2abd7e48631c41c981130907c08cfadfa1c38224e9a34efc9bb2f0ad2f6b1"
+    },
+    "chat.test.txt": {
+      "input": 2714,
+      "rows": 2712,
+      "chars": 64329,
+      "sha256": "08466753d22147b3032bbf7d78a626a64ae827dd6a991b9d569ddaf770c13b22"
+    },
+    "tech.test.txt": {
+      "input": 3851,
+      "rows": 3849,
+      "chars": 94305,
+      "sha256": "2b346640fab619b4b6194bee60315d7b585fdee4d7a9879bda836dd1b67dcf84"
+    },
+    "tatoeba.dev.txt": {
+      "input": 6600,
+      "rows": 6474,
+      "chars": 66252,
+      "sha256": "c04431a4e20a164272c166811659f3d726aafacb476eb7f3676301606e037cf4"
+    },
+    "chat.dev.txt": {
+      "input": 2728,
+      "rows": 2583,
+      "chars": 48083,
+      "sha256": "f2073840f3942c55ae8b9b5a6658a30e130af234d4b018fc6eed9ee2d50e9d3f"
+    },
+    "tech.dev.txt": {
+      "input": 4463,
+      "rows": 4461,
+      "chars": 108632,
+      "sha256": "d53d3abc38e026ad39f284ec5cb81d2a1d11a462410808fad9513747da46d658"
+    },
+    "tatoeba.train.txt": {
+      "input": 60194,
+      "rows": 58610,
+      "chars": 600513,
+      "sha256": "0f9610a3b6e51e617fe6efe26508d1a3fc4cd60b664c62b17800b7c98eefb341"
+    },
+    "chat.train.txt": {
+      "input": 27840,
+      "rows": 24924,
+      "chars": 455306,
+      "sha256": "62cf2ad40c7a6e0d86751f32933965688e7f485cde26eb67ae962478d936c268"
+    },
+    "tech.train.txt": {
+      "input": 27020,
+      "rows": 26990,
+      "chars": 656968,
+      "sha256": "4e0baedbc77b8b2e74b61a05e6eab6c0e961b1b6de9479aeb3ebf4bfa2baf05e"
+    },
+    "web.train.txt": {
+      "input": 712,
+      "rows": 711,
+      "chars": 5781,
+      "sha256": "2d9f0eeacacfef251941632a1ce6c32f7ba2e6b986dce72d4c5c057c9a639897"
+    }
+  },
+  "seeds": {
+    "base.dict.yaml": "1de30492140ebe050d221f29af612f8ec3c1e8045487c8777c89c131c8e715cb",
+    "terms.tsv": "d57455518fe73d4ce53e9656bd3f4593c87b7be9dfeceab2d9c23027bf715595",
+    "topics.tsv": "abcf207bc9b6dd28cbfc0dbf7d0b16aaf717da98841f26dfb85bd47233873e5c",
+    "web.terms.tsv": "7ffa82e4797b131ec8fcc9627bf63d34e52ec301ee2619a506fc45704654e921",
+    "tech.terms.tsv": "2cd81e1230d1712f1f9394c4081a3bab33fd6e16a3e17668c2f9984a63ad617d"
+  }
+}

@@ -1,0 +1,7 @@
+fwd tokens=2435824 dev=265797 sequences=236362 vocab=8831
+fwd epoch=1 nll=0.8792 saved seconds=57.6467
+fwd epoch=2 nll=0.816674 saved seconds=101.622
+fwd epoch=3 nll=0.788684 saved seconds=152.682
+fwd epoch=4 nll=0.771536 saved seconds=200.335
+fwd epoch=5 nll=0.760488 saved seconds=244
+fwd epoch=6 nll=0.751521 saved seconds=295.212

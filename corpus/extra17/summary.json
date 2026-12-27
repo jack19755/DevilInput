@@ -1,0 +1,32 @@
+{
+  "blocks": [
+    "be4dd04618ba34c0d7576c5281b15cbd30724e42500022600e073893199dc729"
+  ],
+  "checksums": {
+    "extra.dev.txt": "a3a0b57bcfae97e995b41975d12c7196bbe199834140d348e0ed3a2d2e9f5474",
+    "extra.test.txt": "6394397ff50f08d6bbdae19242b4ffc9a267df36f4effe1cf3ef86095ece08d5",
+    "extra.txt": "795cec9490e44d788bc494f47d6a8751cceec3e29e985fe064288b9cdf755b54"
+  },
+  "counts": {
+    "dev_followup": 1366,
+    "dev_initial": 988,
+    "dialogues": 57922,
+    "duplicate_Human": 17638,
+    "duplicate_MOSS": 3917,
+    "excluded_Human": 37443,
+    "excluded_MOSS": 129188,
+    "extra_dev_han": 32043,
+    "extra_dev_lines": 2354,
+    "extra_test_han": 31543,
+    "extra_test_lines": 2341,
+    "extra_train_han": 1505399,
+    "extra_train_lines": 111607,
+    "short_seed": 46,
+    "test_followup": 1360,
+    "test_initial": 981,
+    "train_followup": 63481,
+    "train_initial": 48126
+  },
+  "revision": "d530c921add4c7551b4e2309e0e7fe9468278311",
+  "source": "https://huggingface.co/datasets/OpenMOSS-Team/moss-002-sft-data/resolve/d530c921add4c7551b4e2309e0e7fe9468278311/zh_helpfulness.json"
+}

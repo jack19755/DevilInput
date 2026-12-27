@@ -1,0 +1,213 @@
+{
+  "inputs_sha256": "d2b5dbed4005eed3cb0a8fe1d60c23325916459c668b645589fc411d91f71732",
+  "metrics": {
+    "all": {
+      "changed": 3,
+      "changed5": 3,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 260,
+      "off_top1": 142,
+      "off_top5": 203,
+      "on_top1": 142,
+      "on_top5": 203
+    },
+    "sentence/all": {
+      "changed": 2,
+      "changed5": 2,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 200,
+      "off_top1": 110,
+      "off_top5": 155,
+      "on_top1": 110,
+      "on_top5": 155
+    },
+    "sentence/chat": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 25,
+      "off_top5": 31,
+      "on_top1": 25,
+      "on_top5": 31
+    },
+    "sentence/daily": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 80,
+      "off_top1": 39,
+      "off_top5": 67,
+      "on_top1": 39,
+      "on_top5": 67
+    },
+    "sentence/tatoeba": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 17,
+      "off_top5": 23,
+      "on_top1": 17,
+      "on_top5": 23
+    },
+    "sentence/tech": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 29,
+      "off_top5": 34,
+      "on_top1": 29,
+      "on_top5": 34
+    },
+    "task/adjacent": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 33,
+      "off_top1": 23,
+      "off_top5": 29,
+      "on_top1": 23,
+      "on_top5": 29
+    },
+    "task/delete": {
+      "changed": 2,
+      "changed5": 2,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 65,
+      "off_top1": 16,
+      "off_top5": 39,
+      "on_top1": 16,
+      "on_top5": 39
+    },
+    "task/double": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 32,
+      "off_top1": 22,
+      "off_top5": 26,
+      "on_top1": 22,
+      "on_top5": 26
+    },
+    "task/replace": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 65,
+      "off_top1": 37,
+      "off_top5": 54,
+      "on_top1": 37,
+      "on_top5": 54
+    },
+    "task/transpose": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 65,
+      "off_top1": 44,
+      "off_top5": 55,
+      "on_top1": 44,
+      "on_top5": 55
+    },
+    "word/all": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 60,
+      "off_top1": 32,
+      "off_top5": 48,
+      "on_top1": 32,
+      "on_top5": 48
+    },
+    "word/chat": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 20,
+      "off_top1": 15,
+      "off_top5": 17,
+      "on_top1": 15,
+      "on_top5": 17
+    },
+    "word/tatoeba": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 20,
+      "off_top1": 9,
+      "off_top5": 14,
+      "on_top1": 9,
+      "on_top5": 14
+    },
+    "word/tech": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 20,
+      "off_top1": 8,
+      "off_top5": 17,
+      "on_top1": 8,
+      "on_top5": 17
+    }
+  },
+  "recipe": "short-utterances-v1",
+  "split": "test",
+  "task": "single",
+  "timing": {
+    "off": {
+      "median_ms": 12.603,
+      "p95_ms": 24.403
+    },
+    "on": {
+      "median_ms": 12.542,
+      "p95_ms": 24.911
+    }
+  }
+}

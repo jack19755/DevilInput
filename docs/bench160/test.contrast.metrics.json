@@ -1,0 +1,81 @@
+{
+  "input_digest": "f60836dba7a0f69cf1264abde29efa9d6ef40232dd19135800e02bb0c602644c",
+  "metrics": {
+    "all": {
+      "changed": 25,
+      "changed5": 33,
+      "gain": 10,
+      "gain5": 9,
+      "loss": 2,
+      "loss5": 0,
+      "n": 120,
+      "new1": 79,
+      "new5": 85,
+      "old1": 71,
+      "old5": 76
+    },
+    "length/10-12": {
+      "changed": 3,
+      "changed5": 4,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 0,
+      "loss5": 0,
+      "n": 21,
+      "new1": 15,
+      "new5": 15,
+      "old1": 14,
+      "old5": 14
+    },
+    "length/5-9": {
+      "changed": 22,
+      "changed5": 29,
+      "gain": 9,
+      "gain5": 8,
+      "loss": 2,
+      "loss5": 0,
+      "n": 99,
+      "new1": 64,
+      "new5": 70,
+      "old1": 57,
+      "old5": 62
+    },
+    "sentence/all": {
+      "changed": 25,
+      "changed5": 33,
+      "gain": 10,
+      "gain5": 9,
+      "loss": 2,
+      "loss5": 0,
+      "n": 120,
+      "new1": 79,
+      "new5": 85,
+      "old1": 71,
+      "old5": 76
+    },
+    "sentence/contrast": {
+      "changed": 25,
+      "changed5": 33,
+      "gain": 10,
+      "gain5": 9,
+      "loss": 2,
+      "loss5": 0,
+      "n": 120,
+      "new1": 79,
+      "new5": 85,
+      "old1": 71,
+      "old5": 76
+    }
+  },
+  "model": "f0b0a7727c8044cbcd79144380b725f87323da41cefc2bc4a3445423ad7f8779",
+  "query_ms": {
+    "new": {
+      "median": 7.649,
+      "p95": 11.932
+    },
+    "old": {
+      "median": 6.533,
+      "p95": 11.04
+    }
+  }
+}

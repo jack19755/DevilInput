@@ -1,0 +1,7 @@
+rev tokens=2435824 dev=265797 sequences=236362 vocab=8831
+rev epoch=1 nll=0.914461 saved seconds=57.6845
+rev epoch=2 nll=0.847467 saved seconds=101.785
+rev epoch=3 nll=0.817073 saved seconds=152.628
+rev epoch=4 nll=0.799519 saved seconds=201.27
+rev epoch=5 nll=0.787147 saved seconds=243.886
+rev epoch=6 nll=0.778491 saved seconds=293.997

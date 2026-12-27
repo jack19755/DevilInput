@@ -1,0 +1,148 @@
+{
+  "inputs_sha256": "26f5c4a7076e4ed0f8173368fba638fc6f09bc61afe6709fe6d4acebabd0606a",
+  "metrics": {
+    "all": {
+      "changed": 24,
+      "changed5": 24,
+      "gain": 23,
+      "gain5": 0,
+      "loss": 1,
+      "loss5": 0,
+      "n": 640,
+      "off_top1": 551,
+      "off_top5": 615,
+      "on_top1": 573,
+      "on_top5": 615
+    },
+    "sentence/all": {
+      "changed": 5,
+      "changed5": 5,
+      "gain": 5,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 280,
+      "off_top1": 235,
+      "off_top5": 256,
+      "on_top1": 240,
+      "on_top5": 256
+    },
+    "sentence/chat": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 1,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 33,
+      "off_top5": 37,
+      "on_top1": 34,
+      "on_top5": 37
+    },
+    "sentence/daily": {
+      "changed": 3,
+      "changed5": 3,
+      "gain": 3,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 160,
+      "off_top1": 145,
+      "off_top5": 152,
+      "on_top1": 148,
+      "on_top5": 152
+    },
+    "sentence/tatoeba": {
+      "changed": 1,
+      "changed5": 1,
+      "gain": 1,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 24,
+      "off_top5": 31,
+      "on_top1": 25,
+      "on_top5": 31
+    },
+    "sentence/tech": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "off_top1": 33,
+      "off_top5": 36,
+      "on_top1": 33,
+      "on_top5": 36
+    },
+    "word/all": {
+      "changed": 19,
+      "changed5": 19,
+      "gain": 18,
+      "gain5": 0,
+      "loss": 1,
+      "loss5": 0,
+      "n": 360,
+      "off_top1": 316,
+      "off_top5": 359,
+      "on_top1": 333,
+      "on_top5": 359
+    },
+    "word/chat": {
+      "changed": 3,
+      "changed5": 3,
+      "gain": 3,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 120,
+      "off_top1": 114,
+      "off_top5": 120,
+      "on_top1": 117,
+      "on_top5": 120
+    },
+    "word/tatoeba": {
+      "changed": 8,
+      "changed5": 8,
+      "gain": 7,
+      "gain5": 0,
+      "loss": 1,
+      "loss5": 0,
+      "n": 120,
+      "off_top1": 96,
+      "off_top5": 119,
+      "on_top1": 102,
+      "on_top5": 119
+    },
+    "word/tech": {
+      "changed": 8,
+      "changed5": 8,
+      "gain": 8,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 120,
+      "off_top1": 106,
+      "off_top5": 120,
+      "on_top1": 114,
+      "on_top5": 120
+    }
+  },
+  "recipe": "short-utterances-v1",
+  "split": "dev",
+  "task": "clean",
+  "timing": {
+    "off": {
+      "median_ms": 2.799,
+      "p95_ms": 11.896
+    },
+    "on": {
+      "median_ms": 3.02,
+      "p95_ms": 11.854
+    }
+  }
+}

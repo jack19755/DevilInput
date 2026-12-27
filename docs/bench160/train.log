@@ -1,0 +1,5 @@
+targets=14492864 spans=1540744 dev=111527 rows=90224
+epoch=1 hanzi acc=0.943458 nll=0.204806 pinyin acc=0.909636 nll=0.322768 saved elapsed=81.7697
+epoch=2 hanzi acc=0.948362 nll=0.187158 pinyin acc=0.91464 nll=0.304353 saved elapsed=157.662
+epoch=3 hanzi acc=0.950873 nll=0.18037 pinyin acc=0.917123 nll=0.297051 saved elapsed=242.435
+epoch=4 hanzi acc=0.951967 nll=0.176559 pinyin acc=0.918441 nll=0.292865 saved elapsed=298.533

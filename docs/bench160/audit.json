@@ -1,0 +1,374 @@
+{
+  "checked_hashes": 5,
+  "dictionary_entries": 544388,
+  "encoded": {
+    "dev": {
+      "by_domain": {
+        "chat": {
+          "hanzi": 47905,
+          "max_length": 31,
+          "min_length": 4,
+          "rejected_rows": 8,
+          "sentences": 6005,
+          "unmapped": 96
+        },
+        "extra": {
+          "hanzi": 29275,
+          "max_length": 28,
+          "min_length": 4,
+          "rejected_rows": 0,
+          "sentences": 2427,
+          "unmapped": 0
+        },
+        "prompt": {
+          "hanzi": 34347,
+          "max_length": 32,
+          "min_length": 4,
+          "rejected_rows": 5,
+          "sentences": 2685,
+          "unmapped": 63
+        }
+      },
+      "hanzi": 111527,
+      "rejected_rows": 13,
+      "sentences": 11117,
+      "unique_surfaces": 11117,
+      "unmapped": 159
+    },
+    "train": {
+      "by_domain": {
+        "base_chat": {
+          "hanzi": 377182,
+          "max_length": 39,
+          "min_length": 2,
+          "rejected_rows": 14,
+          "sentences": 34259,
+          "unmapped": 170
+        },
+        "base_daily": {
+          "hanzi": 713507,
+          "max_length": 31,
+          "min_length": 2,
+          "rejected_rows": 0,
+          "sentences": 61625,
+          "unmapped": 0
+        },
+        "base_life": {
+          "hanzi": 5075,
+          "max_length": 13,
+          "min_length": 3,
+          "rejected_rows": 0,
+          "sentences": 672,
+          "unmapped": 0
+        },
+        "base_tatoeba": {
+          "hanzi": 593756,
+          "max_length": 44,
+          "min_length": 2,
+          "rejected_rows": 132,
+          "sentences": 70272,
+          "unmapped": 1023
+        },
+        "base_tech": {
+          "hanzi": 640580,
+          "max_length": 64,
+          "min_length": 2,
+          "rejected_rows": 0,
+          "sentences": 55806,
+          "unmapped": 0
+        },
+        "base_web": {
+          "hanzi": 5773,
+          "max_length": 14,
+          "min_length": 4,
+          "rejected_rows": 0,
+          "sentences": 710,
+          "unmapped": 0
+        },
+        "chat": {
+          "hanzi": 8489380,
+          "max_length": 64,
+          "min_length": 2,
+          "rejected_rows": 1070,
+          "sentences": 1029554,
+          "unmapped": 10622
+        },
+        "extra": {
+          "hanzi": 1412880,
+          "max_length": 37,
+          "min_length": 2,
+          "rejected_rows": 1,
+          "sentences": 115376,
+          "unmapped": 6
+        },
+        "prompt": {
+          "hanzi": 2254731,
+          "max_length": 60,
+          "min_length": 2,
+          "rejected_rows": 359,
+          "sentences": 172470,
+          "unmapped": 4768
+        }
+      },
+      "hanzi": 14492864,
+      "rejected_rows": 1576,
+      "sentences": 1540744,
+      "unique_surfaces": 1540744,
+      "unmapped": 16589
+    }
+  },
+  "heldout": {
+    "dev": {
+      "all": {
+        "hanzi": 5235,
+        "in_longer_span": 0,
+        "one_substitution_either": 77,
+        "one_substitution_longer_span": 62,
+        "one_substitution_same_span": 44,
+        "rows": 480,
+        "same_span": 0
+      },
+      "assistant": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 39,
+        "one_substitution_longer_span": 31,
+        "one_substitution_same_span": 22,
+        "rows": 160,
+        "same_span": 0
+      },
+      "casual": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 10,
+        "one_substitution_longer_span": 9,
+        "one_substitution_same_span": 5,
+        "rows": 160,
+        "same_span": 0
+      },
+      "followup": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 28,
+        "one_substitution_longer_span": 22,
+        "one_substitution_same_span": 17,
+        "rows": 160,
+        "same_span": 0
+      }
+    },
+    "prior_dev": {
+      "all": {
+        "hanzi": 2810,
+        "in_longer_span": 0,
+        "one_substitution_either": 29,
+        "one_substitution_longer_span": 25,
+        "one_substitution_same_span": 11,
+        "rows": 280,
+        "same_span": 0
+      },
+      "chat": {
+        "hanzi": 355,
+        "in_longer_span": 0,
+        "one_substitution_either": 11,
+        "one_substitution_longer_span": 8,
+        "one_substitution_same_span": 7,
+        "rows": 40,
+        "same_span": 0
+      },
+      "daily": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 11,
+        "one_substitution_longer_span": 11,
+        "one_substitution_same_span": 2,
+        "rows": 160,
+        "same_span": 0
+      },
+      "tatoeba": {
+        "hanzi": 355,
+        "in_longer_span": 0,
+        "one_substitution_either": 4,
+        "one_substitution_longer_span": 3,
+        "one_substitution_same_span": 2,
+        "rows": 40,
+        "same_span": 0
+      },
+      "tech": {
+        "hanzi": 355,
+        "in_longer_span": 0,
+        "one_substitution_either": 3,
+        "one_substitution_longer_span": 3,
+        "one_substitution_same_span": 0,
+        "rows": 40,
+        "same_span": 0
+      }
+    },
+    "prior_test": {
+      "all": {
+        "hanzi": 2810,
+        "in_longer_span": 0,
+        "one_substitution_either": 43,
+        "one_substitution_longer_span": 33,
+        "one_substitution_same_span": 16,
+        "rows": 280,
+        "same_span": 0
+      },
+      "chat": {
+        "hanzi": 355,
+        "in_longer_span": 0,
+        "one_substitution_either": 15,
+        "one_substitution_longer_span": 12,
+        "one_substitution_same_span": 7,
+        "rows": 40,
+        "same_span": 0
+      },
+      "daily": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 13,
+        "one_substitution_longer_span": 12,
+        "one_substitution_same_span": 3,
+        "rows": 160,
+        "same_span": 0
+      },
+      "tatoeba": {
+        "hanzi": 355,
+        "in_longer_span": 0,
+        "one_substitution_either": 8,
+        "one_substitution_longer_span": 3,
+        "one_substitution_same_span": 5,
+        "rows": 40,
+        "same_span": 0
+      },
+      "tech": {
+        "hanzi": 355,
+        "in_longer_span": 0,
+        "one_substitution_either": 7,
+        "one_substitution_longer_span": 6,
+        "one_substitution_same_span": 1,
+        "rows": 40,
+        "same_span": 0
+      }
+    },
+    "test": {
+      "all": {
+        "hanzi": 5235,
+        "in_longer_span": 0,
+        "one_substitution_either": 78,
+        "one_substitution_longer_span": 61,
+        "one_substitution_same_span": 43,
+        "rows": 480,
+        "same_span": 0
+      },
+      "assistant": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 38,
+        "one_substitution_longer_span": 29,
+        "one_substitution_same_span": 22,
+        "rows": 160,
+        "same_span": 0
+      },
+      "casual": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 12,
+        "one_substitution_longer_span": 8,
+        "one_substitution_same_span": 9,
+        "rows": 160,
+        "same_span": 0
+      },
+      "followup": {
+        "hanzi": 1745,
+        "in_longer_span": 0,
+        "one_substitution_either": 28,
+        "one_substitution_longer_span": 24,
+        "one_substitution_same_span": 12,
+        "rows": 160,
+        "same_span": 0
+      }
+    }
+  },
+  "inventory_sha256": "0a825bce1f0710188e97df1e55f296e5ac91f079e2598432fab590f08b8f60ac",
+  "inventory_tokens": 8830,
+  "length_histograms": {
+    "dev": {
+      "6": 45,
+      "7": 45,
+      "8": 45,
+      "9": 45,
+      "10": 45,
+      "11": 45,
+      "12": 42,
+      "13": 42,
+      "14": 42,
+      "15": 42,
+      "16": 42
+    },
+    "prior_dev": {
+      "6": 33,
+      "7": 33,
+      "8": 33,
+      "9": 33,
+      "10": 33,
+      "11": 30,
+      "12": 29,
+      "13": 14,
+      "14": 14,
+      "15": 14,
+      "16": 14
+    },
+    "prior_test": {
+      "6": 33,
+      "7": 33,
+      "8": 33,
+      "9": 33,
+      "10": 33,
+      "11": 30,
+      "12": 29,
+      "13": 14,
+      "14": 14,
+      "15": 14,
+      "16": 14
+    },
+    "test": {
+      "6": 45,
+      "7": 45,
+      "8": 45,
+      "9": 45,
+      "10": 45,
+      "11": 45,
+      "12": 42,
+      "13": 42,
+      "14": 42,
+      "15": 42,
+      "16": 42
+    }
+  },
+  "manifest_sha256": "537411d67141fbcb0f42e6ea21ea4715912af03ab0849349876854cde2637f91",
+  "new_case_uniques": {
+    "codes": 960,
+    "hanzi_strings": 960,
+    "old_code_overlap": 0
+  },
+  "origin_sha256": {
+    "base_chat": "62cf2ad40c7a6e0d86751f32933965688e7f485cde26eb67ae962478d936c268",
+    "base_daily": "5b8231e177ee495b9a43e98a1d68661acf585ef7fbf500b180c003f9bbe9cf26",
+    "base_life": "59c9874d09fe82198f833d25c08fde230a5e38af78438b4cc43e5111f06d305d",
+    "base_tatoeba": "0f9610a3b6e51e617fe6efe26508d1a3fc4cd60b664c62b17800b7c98eefb341",
+    "base_tech": "4e0baedbc77b8b2e74b61a05e6eab6c0e961b1b6de9479aeb3ebf4bfa2baf05e",
+    "base_web": "2d9f0eeacacfef251941632a1ce6c32f7ba2e6b986dce72d4c5c057c9a639897",
+    "chat": "630334534f2985c1b24b6df88397dfd874e13486babb5594d8dc67214ba39a91",
+    "extra": "73c8de84224c36f8c2930dca149782c20425c0371614a83f3e8cef2001030325",
+    "prompt": "d946876b0776c5a65cb7b45b7d26c3150e3247f6abc3aceadbe2de5a6f9e1bb7"
+  },
+  "overlap_unit": "Distinct evaluated cases with one or more matching training windows. A substitution changes exactly one Hanzi. The two near-match columns can overlap.",
+  "recipe": "context-16.0",
+  "verified": [
+    "all token IDs in range",
+    "exact surface reconstruction",
+    "exact weighted token segmentation",
+    "no duplicate surfaces within each encoded split",
+    "manifest hashes and per-domain totals"
+  ]
+}

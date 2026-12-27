@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component>
+  <name>org.freedesktop.IBus.HunshiMowang</name>
+  <description>混世魔王本地拼音</description>
+  <exec>/usr/bin/python3 -B -s "@APPDIR@/engine.py" --ibus</exec>
+  <version>1.6.0</version>
+  <author>混世魔王</author>
+  <license>GPL-3.0-or-later</license>
+  <homepage>file://@APPDIR@/README.md</homepage>
+  <textdomain>hunshimowang</textdomain>
+  <engines>
+    <engine>
+      <name>hunshimowang</name>
+      <longname>混世魔王</longname>
+      <description>离线简体拼音，按 Shift 切换中英文</description>
+      <language>zh_CN</language>
+      <author>混世魔王</author>
+      <license>GPL-3.0-or-later</license>
+      <icon>@APPDIR@/mo.svg</icon>
+      <layout>default</layout>
+      <rank>50</rank>
+      <symbol>魔</symbol>
+      <icon_prop_key>InputMode</icon_prop_key>
+    </engine>
+  </engines>
+</component>

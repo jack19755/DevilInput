@@ -1,0 +1,12 @@
+build/
+__pycache__/
+*.pyc
+
+# Local training outputs and compiled libraries
+/*.nn
+/*.nn.new
+/*.bin
+/usage.json
+*.so
+*.sqlite
+*.sqlite-*

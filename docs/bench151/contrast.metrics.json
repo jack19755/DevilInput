@@ -1,0 +1,196 @@
+{
+  "metrics": {
+    "all": {
+      "changed": 20,
+      "gain": 16,
+      "gain5": 9,
+      "loss": 0,
+      "loss5": 0,
+      "n": 120,
+      "new1": 71,
+      "new5": 76,
+      "old1": 55,
+      "old5": 67
+    },
+    "word/再": {
+      "n": 25,
+      "new1": 18,
+      "old1": 10
+    },
+    "word/在": {
+      "n": 24,
+      "new1": 24,
+      "old1": 24
+    },
+    "word/大错": {
+      "n": 2,
+      "new1": 2,
+      "old1": 2
+    },
+    "word/打错": {
+      "n": 4,
+      "new1": 4,
+      "old1": 1
+    },
+    "word/用于": {
+      "n": 10,
+      "new1": 10,
+      "old1": 10
+    },
+    "word/用语": {
+      "n": 10,
+      "new1": 9,
+      "old1": 0
+    },
+    "word/错字": {
+      "n": 2,
+      "new1": 2,
+      "old1": 1
+    },
+    "先后安排": {
+      "changed": 2,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 4,
+      "new5": 4,
+      "old1": 4,
+      "old5": 4
+    },
+    "再次请求": {
+      "changed": 4,
+      "gain": 4,
+      "gain5": 3,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 6,
+      "new5": 6,
+      "old1": 2,
+      "old5": 3
+    },
+    "大小对比": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 4,
+      "new5": 4,
+      "old1": 4,
+      "old5": 4
+    },
+    "字子对比": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 6,
+      "new5": 7,
+      "old1": 6,
+      "old5": 7
+    },
+    "所在位置": {
+      "changed": 1,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 7,
+      "new5": 10,
+      "old1": 6,
+      "old5": 9
+    },
+    "打字纠错": {
+      "changed": 3,
+      "gain": 3,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 5,
+      "new5": 5,
+      "old1": 2,
+      "old5": 5
+    },
+    "查看确认": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 8,
+      "new5": 9,
+      "old1": 8,
+      "old5": 9
+    },
+    "检查拼写": {
+      "changed": 1,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 7,
+      "new5": 7,
+      "old1": 6,
+      "old5": 6
+    },
+    "正在进行": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 4,
+      "new5": 4,
+      "old1": 4,
+      "old5": 4
+    },
+    "用途说明": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 7,
+      "new5": 7,
+      "old1": 7,
+      "old5": 7
+    },
+    "结构助词": {
+      "changed": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 6,
+      "new5": 6,
+      "old1": 6,
+      "old5": 6
+    },
+    "语言表达": {
+      "changed": 9,
+      "gain": 7,
+      "gain5": 4,
+      "loss": 0,
+      "loss5": 0,
+      "n": 10,
+      "new1": 7,
+      "new5": 7,
+      "old1": 0,
+      "old5": 3
+    }
+  },
+  "source": "d19bf90c3edaf784e0e693240f992f5e97cad75030443d6606cc3834f54c9c01"
+}

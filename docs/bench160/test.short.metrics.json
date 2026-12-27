@@ -1,0 +1,94 @@
+{
+  "input_digest": "7155a713ffcece8287340da44391d26ea1b3e28e647fcce336a0c849c7101487",
+  "metrics": {
+    "all": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 600,
+      "new1": 484,
+      "new5": 522,
+      "old1": 484,
+      "old5": 522
+    },
+    "short/all": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 600,
+      "new1": 484,
+      "new5": 522,
+      "old1": 484,
+      "old5": 522
+    },
+    "short/chat": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 150,
+      "new1": 124,
+      "new5": 132,
+      "old1": 124,
+      "old5": 132
+    },
+    "short/daily": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 150,
+      "new1": 121,
+      "new5": 133,
+      "old1": 121,
+      "old5": 133
+    },
+    "short/tatoeba": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 150,
+      "new1": 103,
+      "new5": 117,
+      "old1": 103,
+      "old5": 117
+    },
+    "short/tech": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 150,
+      "new1": 136,
+      "new5": 140,
+      "old1": 136,
+      "old5": 140
+    }
+  },
+  "model": "f0b0a7727c8044cbcd79144380b725f87323da41cefc2bc4a3445423ad7f8779",
+  "query_ms": {
+    "new": {
+      "median": 2.617,
+      "p95": 4.312
+    },
+    "old": {
+      "median": 2.63,
+      "p95": 4.605
+    }
+  }
+}

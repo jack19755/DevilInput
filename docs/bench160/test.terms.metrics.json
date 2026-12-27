@@ -1,0 +1,81 @@
+{
+  "input_digest": "6f15e7bde76dc5f84a6cffd5c764c59ae2b2fe8b10de779abfb1c73aa00a0036",
+  "metrics": {
+    "all": {
+      "changed": 5,
+      "changed5": 6,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 1,
+      "loss5": 0,
+      "n": 192,
+      "new1": 185,
+      "new5": 189,
+      "old1": 185,
+      "old5": 188
+    },
+    "length/5-9": {
+      "changed": 5,
+      "changed5": 6,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 1,
+      "loss5": 0,
+      "n": 192,
+      "new1": 185,
+      "new5": 189,
+      "old1": 185,
+      "old5": 188
+    },
+    "sentence/all": {
+      "changed": 5,
+      "changed5": 6,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 1,
+      "loss5": 0,
+      "n": 192,
+      "new1": 185,
+      "new5": 189,
+      "old1": 185,
+      "old5": 188
+    },
+    "sentence/controls": {
+      "changed": 1,
+      "changed5": 2,
+      "gain": 1,
+      "gain5": 1,
+      "loss": 0,
+      "loss5": 0,
+      "n": 24,
+      "new1": 21,
+      "new5": 24,
+      "old1": 20,
+      "old5": 23
+    },
+    "sentence/terms": {
+      "changed": 4,
+      "changed5": 4,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 1,
+      "loss5": 0,
+      "n": 168,
+      "new1": 164,
+      "new5": 165,
+      "old1": 165,
+      "old5": 165
+    }
+  },
+  "model": "f0b0a7727c8044cbcd79144380b725f87323da41cefc2bc4a3445423ad7f8779",
+  "query_ms": {
+    "new": {
+      "median": 5.772,
+      "p95": 9.653
+    },
+    "old": {
+      "median": 5.256,
+      "p95": 9.189
+    }
+  }
+}

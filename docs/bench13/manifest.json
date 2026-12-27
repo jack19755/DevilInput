@@ -1,0 +1,37 @@
+{
+  "audit": {
+    "daily_pool": 6085,
+    "daily_pool_cross_split": 0,
+    "daily_pool_in_legacy": 6,
+    "daily_pool_in_train": 428,
+    "daily_pool_one_replace_train_only": 215,
+    "legacy_sentence_substrings_in_train": {
+      "dev": 12,
+      "test": 10
+    }
+  },
+  "config": {
+    "inputs": {
+      "dictionary/8105.dict.yaml": "1f9a42b91dea6982baee2551981780271aeffd78876662b9c9f324e56b37b120",
+      "dictionary/base.dict.yaml": "1de30492140ebe050d221f29af612f8ec3c1e8045487c8777c89c131c8e715cb",
+      "split/chat.train.txt": "62cf2ad40c7a6e0d86751f32933965688e7f485cde26eb67ae962478d936c268",
+      "split/tatoeba.train.txt": "0f9610a3b6e51e617fe6efe26508d1a3fc4cd60b664c62b17800b7c98eefb341",
+      "split/tech.train.txt": "4e0baedbc77b8b2e74b61a05e6eab6c0e961b1b6de9479aeb3ebf4bfa2baf05e",
+      "split/web.train.txt": "2d9f0eeacacfef251941632a1ce6c32f7ba2e6b986dce72d4c5c057c9a639897",
+      "split13/daily.dev.txt": "b4179e790cea16b2ae29760d8d4967786c1a4fb3278c8d9d6547c0db6793c83d",
+      "split13/daily.test.txt": "2662c622ca9a0805f10ebd12575ff3958522df06bea99bd661a398fccb62d099",
+      "split13/daily.train.txt": "5b8231e177ee495b9a43e98a1d68661acf585ef7fbf500b180c003f9bbe9cf26",
+      "split13/life.train.txt": "59c9874d09fe82198f833d25c08fde230a5e38af78438b4cc43e5111f06d305d"
+    },
+    "legacy": {
+      "dev": "188c95c83d594a01e0f106d0e893cc2c21cba142595c29b178c575a186ee40c8",
+      "test": "baeda781a6516f59cde1e07f36d14c943554125e713bb17a58c3afdcaa2c0cb5"
+    },
+    "limit": 160,
+    "recipe": "daily-utterance-v1"
+  },
+  "digests": {
+    "dev": "872d690534f7fe3cb372bca7fddca3d5180a897288c576b388e5220cdae75791",
+    "test": "619073ba017d0af97d5b65caf1e8b9589fce8e5b4396fe4254b787551b34514e"
+  }
+}

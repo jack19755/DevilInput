@@ -1,0 +1,185 @@
+{
+  "input_digest": "51b58b94db44ef47688b7f8bb002bcc1c2ee9fa3b751827b5207b9a06b5ce9fb",
+  "metrics": {
+    "all": {
+      "changed": 20,
+      "changed5": 32,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 260,
+      "new1": 142,
+      "new5": 203,
+      "old1": 142,
+      "old5": 203
+    },
+    "length/10-12": {
+      "changed": 5,
+      "changed5": 6,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 69,
+      "new1": 38,
+      "new5": 53,
+      "old1": 38,
+      "old5": 53
+    },
+    "length/13+": {
+      "changed": 4,
+      "changed5": 4,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 30,
+      "new1": 15,
+      "new5": 25,
+      "old1": 15,
+      "old5": 25
+    },
+    "length/5-9": {
+      "changed": 11,
+      "changed5": 22,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 101,
+      "new1": 57,
+      "new5": 77,
+      "old1": 57,
+      "old5": 77
+    },
+    "sentence/all": {
+      "changed": 20,
+      "changed5": 32,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 200,
+      "new1": 110,
+      "new5": 155,
+      "old1": 110,
+      "old5": 155
+    },
+    "sentence/chat": {
+      "changed": 1,
+      "changed5": 4,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "new1": 25,
+      "new5": 31,
+      "old1": 25,
+      "old5": 31
+    },
+    "sentence/daily": {
+      "changed": 11,
+      "changed5": 15,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 80,
+      "new1": 39,
+      "new5": 67,
+      "old1": 39,
+      "old5": 67
+    },
+    "sentence/tatoeba": {
+      "changed": 4,
+      "changed5": 8,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "new1": 17,
+      "new5": 23,
+      "old1": 17,
+      "old5": 23
+    },
+    "sentence/tech": {
+      "changed": 4,
+      "changed5": 5,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 40,
+      "new1": 29,
+      "new5": 34,
+      "old1": 29,
+      "old5": 34
+    },
+    "word/all": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 60,
+      "new1": 32,
+      "new5": 48,
+      "old1": 32,
+      "old5": 48
+    },
+    "word/chat": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 20,
+      "new1": 15,
+      "new5": 17,
+      "old1": 15,
+      "old5": 17
+    },
+    "word/tatoeba": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 20,
+      "new1": 9,
+      "new5": 14,
+      "old1": 9,
+      "old5": 14
+    },
+    "word/tech": {
+      "changed": 0,
+      "changed5": 0,
+      "gain": 0,
+      "gain5": 0,
+      "loss": 0,
+      "loss5": 0,
+      "n": 20,
+      "new1": 8,
+      "new5": 17,
+      "old1": 8,
+      "old5": 17
+    }
+  },
+  "model": "f0b0a7727c8044cbcd79144380b725f87323da41cefc2bc4a3445423ad7f8779",
+  "query_ms": {
+    "new": {
+      "median": 13.26,
+      "p95": 24.737
+    },
+    "old": {
+      "median": 12.945,
+      "p95": 24.848
+    }
+  }
+}

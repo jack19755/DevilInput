@@ -1,0 +1,207 @@
+{
+  "counts": {
+    "dev": {
+      "chat": {
+        "hanzi": 47905,
+        "sentences": 6005,
+        "unmapped": 96
+      },
+      "extra": {
+        "hanzi": 29275,
+        "sentences": 2427,
+        "unmapped": 0
+      },
+      "prompt": {
+        "hanzi": 34347,
+        "sentences": 2685,
+        "unmapped": 63
+      }
+    },
+    "train": {
+      "base_chat": {
+        "hanzi": 377182,
+        "sentences": 34259,
+        "unmapped": 170
+      },
+      "base_daily": {
+        "hanzi": 713507,
+        "sentences": 61625,
+        "unmapped": 0
+      },
+      "base_life": {
+        "hanzi": 5075,
+        "sentences": 672,
+        "unmapped": 0
+      },
+      "base_tatoeba": {
+        "hanzi": 593756,
+        "sentences": 70272,
+        "unmapped": 1023
+      },
+      "base_tech": {
+        "hanzi": 640580,
+        "sentences": 55806,
+        "unmapped": 0
+      },
+      "base_web": {
+        "hanzi": 5773,
+        "sentences": 710,
+        "unmapped": 0
+      },
+      "chat": {
+        "hanzi": 8489380,
+        "sentences": 1029554,
+        "unmapped": 10622
+      },
+      "extra": {
+        "hanzi": 1412880,
+        "sentences": 115376,
+        "unmapped": 6
+      },
+      "prompt": {
+        "hanzi": 2254731,
+        "sentences": 172470,
+        "unmapped": 4768
+      }
+    }
+  },
+  "files": {
+    "dev.cases.json": "8d8bca7d85ee94ce5c6066a6f6ca90d9fc1024de484c56ecb3274ff61705e2da",
+    "dev.ids": "5791e770b0f31beeb508180dbffdd884ec991e80f7ddd8528bcb3079701bee48",
+    "groups.txt": "904e5de95e8973a5ae4c2fbc8a42c0fc297a22615cc9b36aa5317e117084b325",
+    "test.cases.json": "84061acd8f7b43e7915c79d9ce4a9d2620229e7eeb5683b04755b0e0653693f1",
+    "train.ids": "a7b610b8866b7831c5760c9c1af5a295fd70d7aff484ac2addd06276edfdc7fe"
+  },
+  "filtered": {
+    "base_chat": {
+      "duplicates": 6207,
+      "heldout": 1964,
+      "selected": 377352,
+      "sha256": "62cf2ad40c7a6e0d86751f32933965688e7f485cde26eb67ae962478d936c268"
+    },
+    "base_daily": {
+      "duplicates": 105,
+      "heldout": 11,
+      "selected": 713507,
+      "sha256": "5b8231e177ee495b9a43e98a1d68661acf585ef7fbf500b180c003f9bbe9cf26"
+    },
+    "base_life": {
+      "duplicates": 1,
+      "selected": 5075,
+      "sha256": "59c9874d09fe82198f833d25c08fde230a5e38af78438b4cc43e5111f06d305d"
+    },
+    "base_tatoeba": {
+      "duplicates": 1382,
+      "heldout": 16,
+      "selected": 594779,
+      "sha256": "0f9610a3b6e51e617fe6efe26508d1a3fc4cd60b664c62b17800b7c98eefb341"
+    },
+    "base_tech": {
+      "duplicates": 3237,
+      "heldout": 12,
+      "selected": 640580,
+      "sha256": "4e0baedbc77b8b2e74b61a05e6eab6c0e961b1b6de9479aeb3ebf4bfa2baf05e"
+    },
+    "base_web": {
+      "duplicates": 1,
+      "selected": 5773,
+      "sha256": "2d9f0eeacacfef251941632a1ce6c32f7ba2e6b986dce72d4c5c057c9a639897"
+    },
+    "chat": {
+      "duplicates": 191285,
+      "heldout": 2020,
+      "selected": 8500002,
+      "sha256": "630334534f2985c1b24b6df88397dfd874e13486babb5594d8dc67214ba39a91"
+    },
+    "extra": {
+      "duplicates": 19013,
+      "heldout": 694,
+      "selected": 1412886,
+      "sha256": "73c8de84224c36f8c2930dca149782c20425c0371614a83f3e8cef2001030325"
+    },
+    "prompt": {
+      "duplicates": 92406,
+      "heldout": 1310,
+      "selected": 2259499,
+      "sha256": "d946876b0776c5a65cb7b45b7d26c3150e3247f6abc3aceadbe2de5a6f9e1bb7"
+    }
+  },
+  "provenance": {
+    "chat": {
+      "dev": {
+        "chars": 90397,
+        "clean": "1c2d4ea9021d4236207ca271b75e919b2948714bf87660adbaf74b4eeae33e98",
+        "lines": 8000,
+        "source": "233a7445af67fef87a80f4633fb2f5c73af71d1e366364c6b6812a189f456d8f",
+        "spans": 12304
+      },
+      "test": {
+        "chars": 89578,
+        "clean": "8645b32345ae5d2ea6a85dda912701872b33864d07d2db7badf9a7d9af324bcf",
+        "lines": 8000,
+        "source": "9725df24ce0396bb924883126a6248ec60f5d30977e0f048932e2f266cd2fba2",
+        "spans": 12110
+      },
+      "train": {
+        "chars": 12939096,
+        "clean": "630334534f2985c1b24b6df88397dfd874e13486babb5594d8dc67214ba39a91",
+        "lines": 1098498,
+        "source": "1274d58a8267507628b478b10f1850f2cff9696e32351ed0ddcc0df0e5acd7b5",
+        "spans": 1739070
+      }
+    },
+    "extra": {
+      "dev": {
+        "chars": 32005,
+        "clean": "742067859b8d3a69b2fa6860d80e9990c8bb3d1d501c61a95cd4f31fc380d2fe",
+        "lines": 2354,
+        "source": "a3a0b57bcfae97e995b41975d12c7196bbe199834140d348e0ed3a2d2e9f5474",
+        "spans": 2841
+      },
+      "test": {
+        "chars": 31533,
+        "clean": "5bd1302cb09f8c817a377023af108f11f7de1f9360f4d3b43561552aaa90bbc0",
+        "lines": 2341,
+        "source": "6394397ff50f08d6bbdae19242b4ffc9a267df36f4effe1cf3ef86095ece08d5",
+        "spans": 2785
+      },
+      "train": {
+        "chars": 1504548,
+        "clean": "73c8de84224c36f8c2930dca149782c20425c0371614a83f3e8cef2001030325",
+        "lines": 111607,
+        "source": "795cec9490e44d788bc494f47d6a8751cceec3e29e985fe064288b9cdf755b54",
+        "spans": 135084
+      }
+    },
+    "prompt": {
+      "dev": {
+        "chars": 40628,
+        "clean": "f08e5a52e7e4f3bf05c3d591aab2937402ec7bd66a21ff1f53c7c2c834fec4c3",
+        "lines": 1128,
+        "source": "984fcfb89f2f3a150749f8a540b340cf4a6557b01b7affcde442936c8696d838",
+        "spans": 3827
+      },
+      "test": {
+        "chars": 41229,
+        "clean": "7ad2f30b66eeb3de28d18c8c262c773b481b5bd9aa84e4048ca7ee753033dd12",
+        "lines": 1185,
+        "source": "b56cccde1c280b58dcd464a2f0f95815fc9650a1b651b021acec647c202eef77",
+        "spans": 3972
+      },
+      "train": {
+        "chars": 2827074,
+        "clean": "d946876b0776c5a65cb7b45b7d26c3150e3247f6abc3aceadbe2de5a6f9e1bb7",
+        "lines": 80354,
+        "source": "3abf53f79e21c709cba59650a6a6c02174318e20215f749dc9004b0f46723a6f",
+        "spans": 266545
+      }
+    }
+  },
+  "quota": {
+    "chat": 6000000,
+    "extra": 2600000,
+    "prompt": 3600000
+  },
+  "recipe": "context-16.0",
+  "total": 14492864
+}

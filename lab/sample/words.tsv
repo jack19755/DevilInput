@@ -1,0 +1,20 @@
+# 自创的示例词表，仅演示数据处理通路。数值为演示权重，不是实测词频。
+请	qing	10
+打开	da kai	10
+文件	wen jian	10
+复制	fu zhi	10
+删除	shan chu	10
+文档	wen dang	10
+方案	fang an	10
+稳健	wen jian	10
+保持	bao chi	10
+操作	cao zuo	10
+首先	shou xian	10
+项目	xiang mu	10
+检查	jian cha	10
+目录	mu lu	10
+行	xing	10
+行	hang	5
+银行	yin hang	10
+营业	ying ye	10
+出行	chu xing	10
