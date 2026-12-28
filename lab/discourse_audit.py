@@ -35,13 +35,18 @@ def main():
                 'fixed':Counter(r[4] for r in rows if r[6]!=r[4] and r[7]==r[4]),
                 'lost':Counter(r[4] for r in rows if r[6]==r[4] and r[7]!=r[4]),
             }
+        # Isolate raw network timing from the end-to-end native pipeline.
+        from neural_lm import NeuralLM
+        from discourse_lm import DiscourseLM
+        from contextlib import closing
         elapsed=[]
-        for _ in range(12):
-            for r in data['authored']:
-                context=r[1].split('。')
-                start=perf_counter_ns()
-                model.discourse.predict(context)
-                elapsed.append((perf_counter_ns()-start)/1000)
+        with closing(NeuralLM()) as nn, closing(DiscourseLM(nn)) as network:
+            for _ in range(12):
+                for r in data['authored']:
+                    context=r[1].split('。')
+                    start=perf_counter_ns()
+                    network.predict(context)
+                    elapsed.append((perf_counter_ns()-start)/1000)
         report['inference_us']={'n':len(elapsed),'median':statistics.median(elapsed),
                                 'p95':sorted(elapsed)[int(len(elapsed)*.95)]}
         (OUT/'audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')

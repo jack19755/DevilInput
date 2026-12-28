@@ -622,10 +622,10 @@ def lifetime(bus):
         check(not obj.last_edit and not obj.decoder.corrections, "Error data survived focus out")
         for key in "nimingtainyoukognma":
             obj.do_process_key_event(ord(key),0,0)
-        check(obj.decoder._undo and obj.decoder.repair_beam.owner and obj.decoder.pending is None,
+        check(obj.decoder._undo and obj.decoder.active and obj.decoder.page.info.flags & 4,
               "Correction did not finish within the active composition")
         obj._pick(0)
-        check(not (obj.decoder._undo or obj.decoder.beam.owner or obj.decoder.repair_beam.owner),
+        check(not (obj.decoder._undo or obj.decoder.active),
               "Incremental data survived commit")
         check(obj.left=="你明天有空吗" and not obj.last_edit, "Incorrect adaptive state")
         obj.do_focus_out()

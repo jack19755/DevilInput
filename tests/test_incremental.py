@@ -39,8 +39,7 @@ class Incremental(unittest.TestCase):
         for end in range(1,len(word)+1):
             d.refresh(word[:end], '今天')
             self.assertLessEqual(len(d._undo),3)
-            self.assertIsNone(d.pending)
-            self.assertIsNone(d.single_job)
+            self.assertTrue(d.active)
         self.assertEqual(len(d._undo),3)
         for end in range(len(word)-1,len(word)-4,-1):
             raw=word[:end]
@@ -49,13 +48,13 @@ class Incremental(unittest.TestCase):
             self.other.clear()
             self.other.refresh(raw,'今天')
             self.assertEqual(self.snapshot(d),self.snapshot(self.other))
-            self.assertFalse(d.beam.owner or d.repair_beam.owner)
+            self.assertFalse(d.active)
         d.refresh(raw+'a','今天')
         d.refresh(raw[:4]+'x'+raw[4:],'今天')
         self.assertEqual(d._undo,[])
         d.clear()
         self.assertFalse(d.raw or d.items or d.has_prefix or d._undo or d._settings)
-        self.assertFalse(d.beam.owner or d.repair_beam.owner or d.pending)
+        self.assertFalse(d.active)
 
     def test_context_switch_and_prefix_selection(self):
         d=self.d
@@ -77,38 +76,35 @@ class Incremental(unittest.TestCase):
 
     def test_worker_gating_and_fallback(self):
         d=self.d
-        submit=self.model.worker.submit
-        with patch.object(self.model.worker,'submit',wraps=submit) as check:
-            for raw in ('nihao','haode','xian','shijian','nzh','xbyqcf','zhengliyixia'):
-                d.refresh(raw)
-            for flag in ('robust','neural','correction','context','enhanced'):
-                d.refresh('nimingtainyoukognma',**{flag:False})
-            check.assert_not_called()
-            d.refresh('nimingtainyoukognma')
-            self.assertTrue(check.called)
-            self.assertIsNone(d.pending)
-            self.assertIsNone(d.single_job)
-        reference=self.snapshot(d)
-        with patch.object(self.model,'worker') as worker:
-            worker.submit.side_effect=RuntimeError('thread unavailable')
-            self.other.refresh('nimingtainyoukognma')
-            worker.shutdown.assert_called_once_with(wait=True,cancel_futures=True)
-            self.assertIsNone(self.model.worker)
-        self.assertEqual(reference,self.snapshot(self.other))
+        for raw in ('nihao','haode','xian','shijian','nzh','xbyqcf','zhengliyixia'):
+            d.refresh(raw)
+            self.assertFalse(d.page.info.flags & 4)
+        for flag in ('robust','neural','correction','context','enhanced'):
+            d.refresh('nimingtainyoukognma',**{flag:False})
+            self.assertFalse(d.page.info.flags & 4)
+        for raw in ('nimingtainyoukognma','haoed','zhnegliyixai','xbyiqichifnba'):
+            d.refresh(raw)
+            self.assertTrue(d.page.info.flags & 4)
+            self.other.refresh(raw,parallel=False)
+            self.assertFalse(self.other.page.info.flags & 4)
+            self.assertEqual(self.snapshot(d),self.snapshot(self.other))
+            d.clear()
+            self.assertFalse(d.active)
+            self.assertTrue(self.other.active)
 
     def test_no_background_work_survives_failure(self):
         with patch.object(self.model.core,'query',side_effect=ValueError('test interruption')):
             with self.assertRaises(ValueError):
                 self.d.refresh('nimingtainyoukognma')
-        self.assertIsNone(self.d.pending)
-        self.assertIsNone(self.d.single_job)
+        self.assertFalse(self.d.active or self.d.page or self.d._undo)
         self.d.clear()
-        self.assertIsNone(self.d.repair_beam.owner)
+        self.assertFalse(self.d.active)
         self.d.refresh('nihao')
         self.assertEqual(self.d.items[0][0],'你好')
 
     def test_static_index_agrees_with_database(self):
-        fast=self.model.ranker
+        fast=LanguageModel()
+        self.addCleanup(fast.close)
         self.assertIsNotNone(fast.native)
         with patch('ranker.NativeScores',side_effect=ValueError('test fallback')):
             ref=LanguageModel()

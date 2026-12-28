@@ -1,38 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
 namespace devil {
+using Labels=std::vector<std::wstring>;
 struct Choice {
     std::wstring text;
     size_t used;
     std::wstring hint;
-    bool sentence=false;
+    bool sentence=false, promoted=false, multi=false, segment=false;
 };
+enum class Route { Literal, Lexical, Consensus, Lattice };
 struct Page {
     std::string spelling;
     std::vector<Choice> choices;
+    bool complete=false,strongFix=false;
+    size_t baseCount=0,initial=0;
+    Route route=Route::Literal;
+    bool parallel=false;
 };
-// Optional borrowed handles use the in-process 1.8 network ABI. Ownership
-// always stays with the caller, including its per-composition beam session.
-struct Networks {const void* pair; const void* masked; void* beam;};
+struct Options {
+    bool enhanced=true,context=true,neural=true,correction=true,robust=true;
+    bool refine=true,disambiguate=true,discourse=true,parallel=true;
+    std::string editHint;
+};
 struct Model;
+struct Session;
+// One decoder per composition owner. Copies share immutable weights and
+// static indexes, never a user's context or incremental beam.
 class Decoder {
     std::shared_ptr<Model> model;
+    std::unique_ptr<Session> session;
 public:
     explicit Decoder(const std::wstring& folder);
     explicit Decoder(const std::string& utf8Folder,bool priors=true);
-    // The Ubuntu adapter can run its own neural reranking on lexical seeds.
-    Page lexical(const std::string& raw) const;
-    Page graph(const std::string& raw,const std::wstring& prefix) const;
-    Page consensus(const std::string& raw,const std::wstring& prefix,const Networks& nets) const;
-    std::vector<Choice> lookup(const std::string& raw,const std::wstring& prefix={}) const;
-    // Forget the incremental beam when the composition or field changes.
-    void beginComposition() noexcept;
+    Decoder(const Decoder& other);
+    Decoder& operator=(const Decoder&)=delete;
+    ~Decoder();
+    Page query(const std::string& raw,const std::wstring& context={},const Options& options={}) const;
+    std::vector<Choice> lookup(const std::string& raw,const std::wstring& prefix={},
+                               const Options& options={}) const;
+    void extend(Page& page,const std::string& raw) const;
+    void beginComposition();
     void reset() noexcept;
-    // Borrowed by the host's spelling and correction layers until close().
-    const void* speller() const noexcept;
-    bool verify() const; // checks required weights and reports optional discourse availability
+    bool active() const noexcept;
+    bool english(const std::string& raw) const;
+    static std::string edit(const std::string& raw,const Choice& item);
+    unsigned features() const;
+    bool verify() const;
 };
 }

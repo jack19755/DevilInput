@@ -3,13 +3,15 @@ import json
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import patch
 from tempfile import TemporaryDirectory
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import lexicon
+from tests.reference import isolated_decoder
 from robust import Robust
+from neural_lm import NeuralLM
+from spelling import Speller
 
 
 class NoisyInput(unittest.TestCase):
@@ -17,7 +19,7 @@ class NoisyInput(unittest.TestCase):
     def setUpClass(cls):
         cls.model=lexicon.Dictionary()
         cls.d=lexicon.Decoder(cls.model)
-        assert cls.model.robust
+        assert cls.model.core.features & 8
 
     @classmethod
     def tearDownClass(cls):
@@ -85,21 +87,20 @@ class NoisyInput(unittest.TestCase):
         for opt in ('neural','context','correction','enhanced'):
             self.choices(raw,**{opt:False})
             self.assertFalse(self.d.multi)
-        with patch.object(lexicon,'Robust',side_effect=OSError('missing')):
-            model=lexicon.Dictionary()
-            d=lexicon.Decoder(model)
-            try:
-                self.assertIsNone(model.robust)
-                d.refresh(raw)
-                self.assertEqual(old,[x for x,_ in d.items])
-                d.refresh('haoed')
-                self.assertEqual(d.select(0),('好的',5))
-            finally:
-                d.close()
-                model.close()
+        with isolated_decoder('noisy_fwd.nn') as (model,d):
+            self.assertFalse(model.core.features & 8)
+            d.refresh(raw)
+            self.assertEqual(old,[x for x,_ in d.items])
+            d.refresh('haoed')
+            self.assertEqual(d.select(0),('好的',5))
 
     def test_network(self):
-        transducer=self.model.robust
+        nn=NeuralLM()
+        self.addCleanup(nn.close)
+        speller=Speller()
+        self.addCleanup(speller.close)
+        transducer=Robust(nn,speller)
+        self.addCleanup(transducer.close)
         for raw in ('abc','', '你hao', 'ipv4', 'aaaZ', 'a'*65,"xi'an"):
             self.assertFalse(transducer.search(raw,''))
         # Require an actual raw network prediction before lexical reranking.
@@ -118,7 +119,7 @@ class NoisyInput(unittest.TestCase):
             (p/'noisy.json').write_bytes((ROOT/'noisy.json').read_bytes())
             (p/'noisy_fwd.nn').write_bytes(b'corrupt')
             with self.assertRaises(ValueError):
-                Robust(self.model.neural,self.model.speller,p)
+                Robust(nn,speller,p)
 
 if __name__=='__main__':
     unittest.main()

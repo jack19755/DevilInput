@@ -9,7 +9,8 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from lexicon import Dictionary, Decoder
-from ranker import DB, WINDOW
+from ranker import DB, WINDOW, LanguageModel
+from tests.reference import isolated_decoder
 
 
 class TestLocalModel(unittest.TestCase):
@@ -28,7 +29,9 @@ class TestLocalModel(unittest.TestCase):
         return [x[0] for x in self.decoder.items]
 
     def test_local_model_integrity(self):
-        db=self.model.ranker.db
+        reference=LanguageModel()
+        self.addCleanup(reference.close)
+        db=reference.db
         self.assertEqual(db.execute('pragma query_only').fetchone()[0],1)
         self.assertEqual(db.execute('pragma integrity_check').fetchone()[0], 'ok')
         saved=json.loads(db.execute("select value from metadata where id='summary'").fetchone()[0])
@@ -76,12 +79,11 @@ class TestLocalModel(unittest.TestCase):
 
     def test_model_fallback(self):
         stock=self.read('youxiang','邮件',enhanced=False)
-        old=self.model.ranker
-        try:
-            self.model.ranker=None
-            self.assertEqual(stock,self.read('youxiang','邮件'))
-        finally:
-            self.model.ranker=old
+        self.assertTrue(self.model.core.features & 1)
+        with isolated_decoder('desktop.bin') as (model,d):
+            self.assertFalse(model.core.features & 1)
+            d.refresh('youxiang','邮件')
+            self.assertEqual(stock,[word for word,_ in d.items])
 
 
 if __name__=='__main__':

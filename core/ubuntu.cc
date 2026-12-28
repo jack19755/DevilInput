@@ -1,52 +1,87 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Narrow C ABI for IBus. The shared decoder is independent of libpinyin and GLib.
+// IBus bridge only. Strings and offsets are valid until devil_page_free,
+// even if a subsequent key refreshes, resets or destroys the session.
 #include "decoder.hpp"
-#include <algorithm>
-#include <cstring>
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
 namespace {
-using namespace std;
 using namespace devil;
-using Core=Decoder;
-struct Entry {wchar_t text[33]; uint32_t used,full;};
+struct Entry {
+    const wchar_t *text,*hint;
+    uint32_t used,flags;
+};
+struct Info {
+    const char* spelling;
+    const Entry* rows;
+    uint32_t count,base,initial,method,flags;
+};
+struct Result {
+    Page page;
+    std::vector<Entry> entries;
+    void expose(const std::string& code,Info& info){
+        entries.clear();
+        entries.reserve(page.choices.size());
+        for(const auto& c:page.choices){
+            if(c.text.empty()||!c.used||c.used>code.size())throw std::runtime_error("Invalid candidate");
+            uint32_t kind=c.multi|(c.segment<<1)|(c.promoted<<2)|(c.sentence<<3);
+            if(!c.hint.empty()){
+                auto editType=Decoder::edit(code,c);
+                kind|=(editType=="swap"?1:editType=="omission"?2:editType=="extra"?3:
+                       editType=="neighbor"?4:0)<<4;
+            }
+            entries.push_back({c.text.c_str(),c.hint.empty()?nullptr:c.hint.c_str(),uint32_t(c.used),kind});
+        }
+        info={page.spelling.c_str(),entries.data(),uint32_t(entries.size()),uint32_t(page.baseCount),
+              uint32_t(page.initial),uint32_t(page.route),
+              uint32_t(page.complete|(page.strongFix<<1)|(page.parallel<<2))};
+    }
+};
 }
 
-// 0 = lexical, 1 = standalone, 2 = high-confidence network consensus,
-// 3 = word lattice and selectable prefixes for the host reranker.
-extern "C" void* devil_open(const char* dir,int priors){
-    try{return dir?new Core(dir,priors!=0):nullptr;}catch(...){return nullptr;}
+extern "C" Decoder* devil_open(const char* dir,int priors){
+    try{return dir?new Decoder(std::string(dir),priors!=0):nullptr;}catch(...){return nullptr;}
 }
-extern "C" const void* devil_speller(const Core* p){return p?p->speller():nullptr;}
-extern "C" void devil_close(Core* p){delete p;}
-extern "C" int devil_query(const Core* p,const char* code,const wchar_t* prefix,int mode,
-                           Entry* out,int capacity,char* spelling,size_t size,
-                           const void* pair,const void* masked,void* beam){
-    if(!p||!code||!out||!spelling||capacity<=0||size<193)return -1;
+extern "C" Decoder* devil_session(const Decoder* d){
+    try{return d?new Decoder(*d):nullptr;}catch(...){return nullptr;}
+}
+extern "C" void devil_close(Decoder* d){delete d;}
+extern "C" void devil_reset(Decoder* d){if(d)d->reset();}
+extern "C" unsigned devil_active(const Decoder* d){return d&&d->active();}
+extern "C" unsigned devil_features(const Decoder* d){return d?d->features():0;}
+extern "C" unsigned devil_english(const Decoder* d,const char* raw){
+    try{return d&&raw&&d->english(raw);}catch(...){return 0;}
+}
+extern "C" void devil_page_free(Result* p){delete p;}
+extern "C" int devil_extend(Decoder* d,Result* p,const char* raw,Info* info){
+    if(!d||!p||!raw||!info)return 0;
     try{
-        string raw=code;
-        if(raw.empty()||raw.size()>96||raw.find_first_not_of("abcdefghijklmnopqrstuvwxyz'")!=raw.npos)return 0;
-        Page page;
-        if(mode==0){
-            page=p->lexical(raw);
-        }else if(mode==1){
-            page.choices=p->lookup(raw,prefix?prefix:L"");
-            page.spelling=raw;
-        }else if(mode==2){
-            page=p->consensus(raw,prefix?prefix:L"",Networks{pair,masked,beam});
-        }else if(mode==3){
-            page=p->graph(raw,prefix?prefix:L"");
-        }else return -1;
-        if(page.spelling.size()>=size)return -1;
-        memcpy(spelling,page.spelling.c_str(),page.spelling.size()+1);
-        int count=0;
-        for(const auto& choice:page.choices){
-            if(count>=capacity)break;
-            size_t n=choice.text.size();
-            if(!n||n>32||!choice.used||choice.used>raw.size())return -1;
-            auto& entry=out[count++];
-            copy_n(choice.text.c_str(),n+1,entry.text);
-            entry.used=choice.used;
-            entry.full=choice.sentence||(mode==1&&choice.used==raw.size()&&choice.hint.empty());
-        }
-        return count;
-    }catch(...){return -1;}
+        // Keep the previously returned views alive if an allocation fails.
+        Result expanded{p->page,{}};
+        d->extend(expanded.page,raw);
+        expanded.expose(raw,*info);
+        *p=std::move(expanded);
+        info->spelling=p->page.spelling.c_str();
+        return 1;
+    }catch(...){return 0;}
+}
+extern "C" Result* devil_decode(Decoder* d,const char* raw,const wchar_t* history,
+                               uint32_t flags,const char* edit,Info* out){
+    if(!d||!raw||!history||!out)return nullptr;
+    try{
+        Options o;
+        o.enhanced=flags&1;o.context=flags&2;o.neural=flags&4;o.correction=flags&8;
+        o.robust=flags&16;o.refine=flags&32;o.disambiguate=flags&64;o.discourse=flags&128;
+        o.parallel=flags&256;
+        if(o.context&&edit)o.editHint=edit;
+        d->beginComposition();
+        auto result=std::make_unique<Result>();
+        auto& page=result->page;
+        const std::string code(raw);
+        page=d->query(code,history,o);
+        result->expose(code,*out);
+        return result.release();
+    }catch(...){d->reset();return nullptr;}
 }

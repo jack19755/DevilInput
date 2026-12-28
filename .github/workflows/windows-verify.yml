@@ -1,4 +1,4 @@
-name: Windows x64 2.1.0 release verification
+name: Windows x64 2.2.0 release verification
 on: workflow_dispatch
 permissions:
   contents: read
@@ -15,9 +15,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release download v2.1.0-win --dir dist
-          if ($LASTEXITCODE) { throw 'Failed to obtain Windows 2.1.0' }
-          gh release download v1.6.0-win-preview.1 --pattern '*-Setup.exe' --dir previous
+          gh release download v2.2.0 --dir dist --pattern 'SHA256SUMS' --pattern 'DevilInput-2.2.0-x64-Setup.exe' --pattern 'DevilInput-2.2.0-x64-Portable.zip'
+          if ($LASTEXITCODE) { throw 'Failed to obtain Windows 2.2.0' }
+          gh release download v2.1.0-win --pattern 'DevilInput-2.1.0-x64-Setup.exe' --dir previous
           if ($LASTEXITCODE) { throw 'Failed to obtain the prior installer' }
       - name: Prepare Simplified Chinese on this disposable runner
         shell: powershell
@@ -35,4 +35,4 @@ jobs:
         shell: pwsh
         run: >-
           ./windows/ci.ps1 -Dist ./dist
-          -PreviousSetup ./previous/DevilInput-1.6.0-win-preview.1-x64-Setup.exe
+          -PreviousSetup ./previous/DevilInput-2.1.0-x64-Setup.exe

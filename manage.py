@@ -2,9 +2,11 @@
 """Install an independent IBus engine into this user's GNOME session."""
 import argparse
 from contextlib import suppress
+from hashlib import sha256
 import os
 import shlex
 from pathlib import Path
+from stat import S_ISREG
 import subprocess
 import sys
 import tempfile
@@ -43,7 +45,19 @@ FILES_170 = FILES_160 + DISCOURSE_FILES
 FILES_180 = FILES_170 + ('ngram.bin',)
 CORE_FILES = ('desktop_core.py', 'core.json', 'dictionary.bin', 'lexical.bin')
 FILES_200 = FILES_180 + CORE_FILES
-FILES = FILES_200 + ('lattice.bin', 'characters.json', 'english.txt')
+FILES_210 = FILES_200 + ('lattice.bin', 'characters.json', 'english.txt')
+# Only the byte-for-byte copies of the old v2.1.0 Python modules are
+# eligible for cleanup. Never infer ownership from a file name alone.
+RETIRED = {
+    'ranker.py': (14517, '4a593679b2481fa69997b203731250c5a0657ce150ebaf4ba5aef0aa3b434c00'),
+    'neural_lm.py': (11551, '83c4f24461a6e9086ea8928104dde8624b94173ba961a2ca8b143ca70515feb8'),
+    'spelling.py': (5293, 'ad7adf37e23719cf581f6a75629d37f70c6f96b868d84fe6c2643813a1200fe0'),
+    'robust.py': (7281, 'f57fd3d4a24d3b9ba107812577eec6e2c803c33e8a7cb514fd2564a2729e4818'),
+    'short_rank.py': (20527, '73956a89dd3141d9bd489a8a6df2e9ab906fa23817d6e0e73daecd828653ca6c'),
+    'context_lm.py': (6545, '1161187cf9ee4d911bfc1e6a9a9b7ce0070c7ad84b5dbf687dae8acfbee2e138'),
+    'discourse_lm.py': (3373, '30974f27265f8f41dd80891cffb35a679cce382dff16848c41f609648f59eb55'),
+}
+FILES = tuple(name for name in FILES_210 if name not in RETIRED) + ('desktop.bin',)
 # An older installation owns only the files that shipped with its version.
 # Never replace or remove an unrelated file with a newly introduced name.
 OWNED_FILES = {
@@ -59,7 +73,8 @@ OWNED_FILES = {
     '1.7.0': FILES_170,
     '1.8.0': FILES_180,
     '2.0.0': FILES_200,
-    '2.1.0': FILES,
+    '2.1.0': FILES_210,
+    '2.2.0': FILES,
 }
 MARK = '# Managed by HunshiMowang/manage.py'
 SCHEMA = 'a(ss)'
@@ -151,7 +166,7 @@ def check_paths(files):
     if not DROP.exists():
         if any(p.exists() for p in files):
             raise RuntimeError('Existing unowned files in the application directory')
-        return os.environ.get('IBUS_COMPONENT_PATH') or SYSTEM
+        return (os.environ.get('IBUS_COMPONENT_PATH') or SYSTEM), ()
 
     installed = DROP.read_text()
     base = next((line.removeprefix('# original: ') for line in installed.splitlines()
@@ -168,14 +183,39 @@ def check_paths(files):
     for name in FILES:
         if name not in owned and (APP / name).exists():
             raise RuntimeError(f'Existing unowned file in the application directory: {name}')
-    return base
+    return base, owned
+
+
+def retire_modules(owned, before):
+    # Check the old component's manifest as well as each file's actual
+    # contents. Leave local edits, links and older unknown builds in place.
+    for name, (size, digest) in RETIRED.items():
+        if name not in owned:
+            continue
+        path = APP / name
+        try:
+            initial = path.lstat()
+            if not S_ISREG(initial.st_mode) or initial.st_size != size:
+                continue
+            data = path.read_bytes()
+            # Reading can update atime. Check identity and the change clock,
+            # which also covers a concurrent write of the same file size.
+            current = path.lstat()
+            if ((current.st_dev, current.st_ino, current.st_ctime_ns) !=
+                    (initial.st_dev, initial.st_ino, initial.st_ctime_ns)
+                    or sha256(data).hexdigest() != digest):
+                continue
+        except FileNotFoundError:
+            continue
+        before[path] = data
+        path.unlink()
 
 
 def update(install, now):
     if os.geteuid() == 0:
         raise SystemExit('Run as the desktop user, without sudo.')
     files = [APP / name for name in FILES] + [XML]
-    base = check_paths(files)
+    base, owned = check_paths(files)
     if not install and not DROP.exists():
         return
     if ':' in str(APP) or any(c in str(APP) + base for c in ('"', '\n', '\r', '%', '\\')):
@@ -234,6 +274,9 @@ def update(install, now):
             raise RuntimeError('GNOME did not keep the requested input source list')
         if now and preferred and active() != preferred:
             run('ibus', 'engine', preferred)
+        # Retire the old modules last. Failed registration or a missing
+        # model leaves the previous Python implementation usable.
+        retire_modules(owned, before)
         if not install:
             for path in files:
                 path.unlink(missing_ok=True)

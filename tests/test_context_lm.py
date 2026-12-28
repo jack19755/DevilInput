@@ -3,12 +3,14 @@ import json
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import patch
 from tempfile import TemporaryDirectory
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import lexicon
+from tests.reference import isolated_decoder
 from context_lm import ContextLM,WINDOW
+from neural_lm import NeuralLM
+from short_rank import FullPinyin
 
 
 class MaskedContext(unittest.TestCase):
@@ -16,7 +18,9 @@ class MaskedContext(unittest.TestCase):
     def setUpClass(cls):
         cls.model=lexicon.Dictionary()
         cls.d=lexicon.Decoder(cls.model)
-        assert cls.model.disambiguator
+        assert cls.model.core.features & 4
+        cls.nn=NeuralLM()
+        cls.addClassCleanup(cls.nn.close)
 
     @classmethod
     def tearDownClass(cls):
@@ -27,7 +31,7 @@ class MaskedContext(unittest.TestCase):
         self.d.refresh(raw,left,**opts)
         rows=[w for w,_ in self.d.items]
         self.assertEqual(len(rows),len(set(rows)))
-        self.assertIsNotNone(self.model.disambiguator)
+        self.assertTrue(self.model.core.features & 4)
         return rows
 
     def test_long_improvements(self):
@@ -54,7 +58,8 @@ class MaskedContext(unittest.TestCase):
                              self.page(raw,disambiguate=False,**disabled))
 
     def test_full_alignment_and_prefix(self):
-        model=self.model.disambiguator
+        model=ContextLM(self.nn)
+        self.addCleanup(model.close)
         p='qing bang wo gai yi xia zhe duan dai ma'.split()
         text='请帮我该一下这段代码'
         self.assertEqual(model.search(p,'',[text[1:]]),[])
@@ -63,35 +68,29 @@ class MaskedContext(unittest.TestCase):
         self.assertTrue(rows)
         for word,a,b in rows:
             self.assertEqual(len(word),len(p))
-            self.assertTrue(all((ch,py) in self.model.neural.outputs for ch,py in zip(word,p)))
+            self.assertTrue(all((ch,py) in self.nn.outputs for ch,py in zip(word,p)))
             self.assertLessEqual(max(a,b),.001)
         suffix='我'*WINDOW
         self.assertEqual(model.search(p,'甲'+suffix,[text]),model.search(p,'乙'+suffix,[text]))
         self.assertNotEqual(model.search(p,'甲',[text]),model.search(p,'乙',[text]))
-        self.assertIsNone(model.propose('qingbangwo','qing bang wo','',[text],self.model.phrases))
+        self.assertIsNone(model.propose('qingbangwo','qing bang wo','',[text],FullPinyin()))
 
     def test_missing_or_invalid(self):
         with TemporaryDirectory() as folder:
             path=Path(folder)
             with self.assertRaises(OSError):
-                ContextLM(self.model.neural,path)
+                ContextLM(self.nn,path)
             (path/'context.json').write_bytes((ROOT/'context.json').read_bytes())
             (path/'context.nn').write_bytes(b'truncated')
             with self.assertRaises(ValueError):
-                ContextLM(self.model.neural,path)
-        with patch.object(lexicon,'ContextLM',side_effect=OSError('unavailable')):
-            model=lexicon.Dictionary()
-            d=lexicon.Decoder(model)
-            try:
-                self.assertIsNone(model.disambiguator)
-                raw='qingbangwogaiyixiazheduandaima'
-                d.refresh(raw)
-                self.assertEqual(d.items[0][0],self.page(raw,disambiguate=False)[0])
-                d.refresh('nizaima')
-                self.assertEqual(d.items[0][0],'你在吗')
-            finally:
-                d.close()
-                model.close()
+                ContextLM(self.nn,path)
+        with isolated_decoder('context.nn') as (model,d):
+            self.assertFalse(model.core.features & 4)
+            raw='qingbangwogaiyixiazheduandaima'
+            d.refresh(raw)
+            self.assertEqual(d.items[0][0],self.page(raw,disambiguate=False)[0])
+            d.refresh('nizaima')
+            self.assertEqual(d.items[0][0],'你在吗')
 
     def test_training_manifest(self):
         data=json.loads((ROOT/'context.json').read_bytes())

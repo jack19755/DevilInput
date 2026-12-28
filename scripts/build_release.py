@@ -6,7 +6,9 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import re
+import shutil
 import stat
+import zipfile
 import subprocess
 import sys
 import tarfile
@@ -44,16 +46,41 @@ def archive(name, top, paths):
     return sha256((OUT/name).read_bytes()).hexdigest()
 
 
+def include_windows(folder, checks):
+    """Only publish the exact tested Windows pair and its shared resources."""
+    stem = PRODUCT + '-x64'
+    manifest = (folder/'SHA256SUMS').read_text('ascii').splitlines()
+    for name in (stem+'-Setup.exe', stem+'-Portable.zip'):
+        src = folder/name
+        digest = sha256(src.read_bytes()).hexdigest()
+        if src.is_symlink() or f'{digest}  {name}' not in manifest:
+            raise ValueError(f'Windows manifest mismatch: {name}')
+        if name.endswith('.zip'):
+            with zipfile.ZipFile(src) as archive:
+                members = archive.namelist()
+                if len(members) != len(set(members)) or archive.testzip():
+                    raise ValueError('Invalid Windows portable archive')
+                for asset in sorted(MODELS):
+                    if archive.read(src.stem+'/'+asset) != (ROOT/asset).read_bytes():
+                        raise ValueError(f'Windows and Ubuntu differ: {asset}')
+        if src.resolve() != (OUT/name).resolve():
+            shutil.copyfile(src, OUT/name)
+        checks[name] = digest
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--pin', action='store_true',help='Update the bootstrap hash before committing')
+    parser.add_argument('--windows-dir', type=Path, help='Add verified x64 binaries to the release manifest')
     args=parser.parse_args()
     OUT.mkdir(parents=True,exist_ok=True)
     subprocess.run(['/usr/bin/python3','-IB','scripts/verify_models.py'],cwd=ROOT,check=True)
     files = set(subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0'))-{''}
     tracked = {x for x in files if x.startswith(('core/','corpus/','docs/','neural/','lab/','ibus/','tests/'))
-               or x in set(manage.FILES) | {'NOTICE.md','language.json','manage.py','setup.sh','scripts/verify_models.py'}}
-    if not {'NOTICE.md','setup.sh','scripts/verify_models.py','manage.py','ibus/hunshimowang.xml.in'} <= tracked:
+               or x in set(manage.FILES) | set(manage.RETIRED) | {'try.sh','preview.py','NOTICE.md','language.json','manage.py','setup.sh','scripts/verify_models.py'}}
+    if not {'core/decoder.cpp','core/phrasebuild.py','core/phrase_rank.hpp','core/repair_rank.hpp',
+            'core/neural_rank.hpp','core/statbuild.py','core/parallel.hpp','tests/reference.py',
+            'try.sh','preview.py','NOTICE.md','setup.sh','scripts/verify_models.py','manage.py','ibus/hunshimowang.xml.in'} <= tracked:
         raise RuntimeError('Stage the release sources in Git before packaging')
     if (ROOT/NATIVE).read_bytes()[:6]!=b'\x7fELF\x02\x01' or (ROOT/NATIVE).read_bytes()[18:20]!=b'\x3e\x00':
         raise RuntimeError('The prebuilt library must be Linux amd64')
@@ -65,16 +92,24 @@ def main():
                  and (p.endswith(('SOURCES.md','.json')) or Path(p).name.startswith(('LICENSE','COPYRIGHT'))))}
     runtime=PRODUCT+'-ubuntu.tar.gz'
     weights=PRODUCT+'-models.tar.gz'
+    portable=PRODUCT+'-ubuntu-portable.tar.gz'
+    trial=MODELS | notices | {NATIVE,'try.sh','preview.py','lexicon.py','desktop_core.py',
+                               'README.md','mo.svg'}
     checks = {runtime: archive(runtime, PRODUCT, bundled),
+              portable: archive(portable, PRODUCT+'-ubuntu-portable', trial),
               weights: archive(weights, PRODUCT+'-models', MODELS | notices)}
+    if args.windows_dir:
+        include_windows(args.windows_dir,checks)
     installer=ROOT/'install.sh'
     data=installer.read_text()
     if args.pin:
         data=re.sub(r"^version='[0-9]+\.[0-9]+\.[0-9]+'$",f"version='{VERSION}'",data,flags=re.M)
         data=re.sub(r"^sha256='(?:PENDING|[a-f0-9]{64})'$",f"sha256='{checks[runtime]}'",data,flags=re.M)
+        data=re.sub(r"^preview_sha256='(?:PENDING|[a-f0-9]{64})'$",f"preview_sha256='{checks[portable]}'",data,flags=re.M)
     if f"version='{VERSION}'" not in data:
         raise RuntimeError('Bootstrap and IBus XML versions must agree')
-    if f"sha256='{checks[runtime]}'" not in data:
+    if (f"sha256='{checks[runtime]}'" not in data or
+            f"preview_sha256='{checks[portable]}'" not in data):
         raise RuntimeError('Package changed. Review inputs and rerun with --pin.')
     if args.pin:
         installer.write_text(data)

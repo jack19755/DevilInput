@@ -21,8 +21,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'lab'))
 from perf18 import typing_cases
 
-DIST=ROOT/'build/win21/dist'
-ARCHIVE='DevilInput-2.1.0-x64-Portable.zip'
+DIST=ROOT/'build/win22/dist'
+ARCHIVE='DevilInput-2.2.0-x64-Portable.zip'
 
 
 def ubuntu_models():
@@ -77,13 +77,34 @@ def unpack(dist, folder, self_test, models, linux):
 
 def native_probe(work):
     subprocess.run([sys.executable,'-IB','core/topicbuild.py',work/'topic.inc'],cwd=ROOT,check=True)
+    subprocess.run([sys.executable,'-IB','core/phrasebuild.py',work/'phrase.inc'],cwd=ROOT,check=True)
     binary=work/'core_probe'
-    subprocess.run(['g++','-std=c++17','-O3','-Wall','-Wextra',
+    subprocess.run(['g++','-pthread','-std=c++17','-O3','-Wall','-Wextra',
                     '-fno-math-errno','-fno-signed-zeros','-fno-trapping-math',
                     '-fassociative-math','-I',work,'lab/core_probe.cc','core/decoder.cpp',
                     'neural/decode.cc','neural/spelling.cc','neural/noisy.cc','neural/context.cc','neural/ngram.cc',
                     '-o',binary],cwd=ROOT,check=True)
     return binary
+
+
+def ibus_results():
+    # Test the actual C ABI and Python presentation layer as well as the
+    # native probe. The synthetic samples need no display or desktop bus.
+    sys.path.insert(0,str(ROOT))
+    from lexicon import Dictionary, Decoder
+    model=Dictionary(backend='core')
+    decoder=Decoder(model)
+    try:
+        for _,code,left,earlier,_ in typing_cases():
+            decoder.clear()
+            for i in range(1,len(code)+1):
+                decoder.refresh(code[:i],left,earlier=earlier)
+                decoder.ensure(5)
+                yield [f'{word}/{used}' for word,used in
+                       (decoder.select(j) for j in range(min(5,len(decoder.items))))]
+    finally:
+        decoder.close()
+        model.close()
 
 
 def main():
@@ -135,16 +156,19 @@ def main():
                 if not server.is_file():
                     server=shutil.which('wineserver') or 'wineserver'
                 subprocess.run([server,'-w'],cwd=ROOT,env=env,timeout=60,check=True)
+    adapter=list(ibus_results())
+    mismatches=[i for i,(a,b) in enumerate(zip(adapter,windows)) if a!=b]
+    if len(adapter)!=len(cases):raise RuntimeError('Incomplete IBus replay')
     first=sum(a[:1]!=b[:1] for a,b in zip(linux,windows))
     different=[i for i,(a,b) in enumerate(zip(linux,windows)) if a!=b]
-    summary=dict(self_test=args.self_test,cases=len(cases),changed_first=first,changed_top5_including_offsets=len(different),
+    summary=dict(self_test=args.self_test,cases=len(cases),ibus_mismatches=len(mismatches),changed_first=first,changed_top5_including_offsets=len(different),
                  first_changed_steps=[i+1 for i in different[:20]],archive_sha256=digest,
                  verified_ubuntu_resources=len(models),desktop_index_sha256=index_digest,
                  fixture_sha256=sha256('\n'.join(cases).encode()).hexdigest())
     print(json.dumps(summary,ensure_ascii=False))
     if args.json:
         args.json.write_text(json.dumps(summary,indent=2,ensure_ascii=False)+'\n')
-    if different:raise SystemExit(1)
+    if different or mismatches:raise SystemExit(1)
 
 
 if __name__=='__main__':

@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from lexicon import Dictionary,Decoder
-from spelling import edit_kind
+from spelling import Speller, edit_kind
 
 
 class Spelling(unittest.TestCase):
@@ -13,7 +13,6 @@ class Spelling(unittest.TestCase):
     def setUpClass(cls):
         cls.model=Dictionary()
         cls.d=Decoder(cls.model)
-        assert cls.model.speller
 
     @classmethod
     def tearDownClass(cls):
@@ -65,13 +64,31 @@ class Spelling(unittest.TestCase):
         self.assertFalse(self.d.corrections)
         self.assertEqual(self.d.raw,'')
 
+    def test_native_edit_hints_match_reference(self):
+        for raw,word,kind in [('haoed','好的','swap'),('niho','你好','omission'),
+                              ('nihap','你好','neighbor'),('nihaoo','你好','extra')]:
+            with self.subTest(raw=raw):
+                self.d.refresh(raw)
+                index=[label for label,_ in self.d.items].index(word)
+                corrected=self.d.corrections[word].replace(' ','')
+                self.assertEqual(edit_kind(raw,corrected),kind)
+                self.assertEqual(self.d.edit(index),kind)
+                self.assertEqual(self.d.select(index),(word,len(raw)))
+        self.d.refresh('nimingtainyoukognma')
+        self.assertIn(self.d.items[0][0],self.d.multi)
+        self.assertIsNone(self.d.edit(0))
+        self.d.clear()
+        self.assertIsNone(self.d.edit(0))
+
     def test_single_error_boundaries(self):
+        speller=Speller()
+        self.addCleanup(speller.close)
         for value in ('', 'abc', 'a'*65, 'x1yi', "xi'an"):
-            self.assertEqual(self.model.speller.paths(value),[])
+            self.assertEqual(speller.paths(value),[])
         for bad,good,kind in [('nihoa','nihao','swap'),('niho','nihao','omission'),
                               ('nihaoo','nihao','extra'),('nihap','nihao','neighbor')]:
             self.assertEqual(edit_kind(bad,good),kind)
-            self.assertIn(good,[''.join(seq) for _,seq in self.model.speller.paths(bad)[1:]])
+            self.assertIn(good,[''.join(seq) for _,seq in speller.paths(bad)[1:]])
 
 
 if __name__=='__main__':

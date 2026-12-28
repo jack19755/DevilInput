@@ -11,6 +11,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from lexicon import Decoder,Dictionary
 from discourse_lm import DiscourseLM
+from neural_lm import NeuralLM
+from tests.reference import isolated_decoder
 
 
 class TestDiscourse(unittest.TestCase):
@@ -18,7 +20,11 @@ class TestDiscourse(unittest.TestCase):
     def setUpClass(cls):
         cls.m=Dictionary()
         cls.decoder=Decoder(cls.m)
-        assert cls.m.discourse
+        assert cls.m.core.features & 16
+        cls.nn=NeuralLM()
+        cls.addClassCleanup(cls.nn.close)
+        cls.discourse=DiscourseLM(cls.nn)
+        cls.addClassCleanup(cls.discourse.close)
 
     @classmethod
     def tearDownClass(cls):
@@ -50,7 +56,7 @@ class TestDiscourse(unittest.TestCase):
         self.assertEqual(self.page('meishi',('你有什么推荐',))[0],'没事')
 
     def test_reject_low_confidence(self):
-        one=self.m.discourse
+        one=self.discourse
         for history in [(), ('车',), ('甲'*33,), ('a','乙丙'), ('123',)]:
             self.assertEqual(one.predict(history),{})
         opts=('编程','变成')
@@ -58,13 +64,21 @@ class TestDiscourse(unittest.TestCase):
         self.assertIsNone(one.choose({'编程':4,'变成':0,'':8},opts))
 
     def test_no_context_is_never_inferred(self):
-        with patch.object(self.m.discourse,'predict',side_effect=AssertionError('unexpected inference')):
-            self.page('youhao',())
-            for mode in ('context','disambiguate','discourse','refine','neural'):
-                self.assertEqual(self.page('youhao',('停车','加油'),**{mode:False})[0],'友好')
-        with patch.object(self.m,'discourse',None):
-            self.assertEqual(self.page('youhao',('停车','加油'))[0],'友好')
-            self.assertEqual(self.page('youxiang',('汽车',))[0],'油箱')
+        # The reference API must never call its native predictor for empty
+        # history, and the live decoder must ignore disabled context modes.
+        with patch.object(self.discourse.lib,'discourse_predict',
+                          side_effect=AssertionError('unexpected inference')):
+            self.assertEqual(self.discourse.predict(()),{})
+        self.assertEqual(self.page('youhao',())[0],'友好')
+        for mode in ('context','disambiguate','discourse','refine','neural'):
+            self.assertEqual(self.page('youhao',('停车','加油'),**{mode:False})[0],'友好')
+        for damaged in (False,True):
+            with self.subTest(damaged=damaged), isolated_decoder('discourse.nn',damaged=damaged) as (model,d):
+                self.assertFalse(model.core.features & 16)
+                d.refresh('youhao',earlier=('停车','加油'))
+                self.assertEqual(d.select(0),('友好',6))
+                d.refresh('youxiang',earlier=('汽车',))
+                self.assertEqual(d.select(0),('油箱',8))
 
     def test_bad_weights_or_metadata(self):
         with TemporaryDirectory() as folder:
@@ -72,15 +86,15 @@ class TestDiscourse(unittest.TestCase):
             for f in ['syllables.json','discourse.json']:
                 (path/f).write_bytes((ROOT/f).read_bytes())
             with self.assertRaises(OSError):
-                DiscourseLM(self.m.neural,path)
+                DiscourseLM(self.nn,path)
             bad=(ROOT/'discourse.nn').read_bytes()[:256]
             (path/'discourse.nn').write_bytes(bad)
             with self.assertRaises(ValueError):
-                DiscourseLM(self.m.neural,path)
+                DiscourseLM(self.nn,path)
             info=json.loads((path/'discourse.json').read_bytes())
             info['parameters']['discourse.nn']=sha256(bad).hexdigest()
             (path/'discourse.json').write_text(json.dumps(info))
             with self.assertRaises(ValueError):
-                DiscourseLM(self.m.neural,path)
+                DiscourseLM(self.nn,path)
 
 if __name__=='__main__':unittest.main()

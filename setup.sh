@@ -51,12 +51,12 @@ if [[ $action == uninstall ]]; then
 fi
 for asset in dictionary.bin lexical.bin core.json lattice.bin characters.json english.txt ngram.bin \
              discourse.nn discourse.json context.nn language.sqlite usage.json; do
-    [[ -f $asset && -s $asset ]] || die "缺少或损坏的 2.1.0 文件 $asset。请恢复对应的本地模型文件，详见 MODEL.md。"
+    [[ -f $asset && -s $asset ]] || die "缺少或损坏的 2.2.0 文件 $asset。请恢复对应的本地模型文件，详见 MODEL.md。"
 done
 packages=(ibus gir1.2-ibus-1.0 python3-gi
           gsettings-desktop-schemas libopencc1.1 libopencc-data libstdc++6)
 need_build=0
-if [[ $arch != amd64 || ! -s hunshi_neural.so ]]; then
+if [[ $arch != amd64 || ! -s hunshi_neural.so || ! -s desktop.bin ]]; then
     need_build=1
     packages+=(g++)
 fi
@@ -82,7 +82,7 @@ if [[ $action == install ]]; then
         die '当前桌面输入源设置不可写。'
 fi
 if ((need_build)); then
-    echo '仅编译当前架构的推断库。模型已经训练完成。'
+    echo '编译当前架构的推断库并生成本地查询索引，无需重新训练。'
     work=$(mktemp -d /tmp/devilinput-native.XXXXXXXX)
     trap 'rm -r -- "$work"' EXIT
     mkdir "$work/app"
@@ -90,6 +90,7 @@ if ((need_build)); then
     cd "$work/app"
     bash neural/build.sh
 fi
+[[ -s desktop.bin ]] || die '缺少 2.2.0 的本地查询索引 desktop.bin。'
 /usr/bin/python3 -IB scripts/verify_models.py
 if [[ $action == check ]]; then
     echo '模型、词库和运行依赖检查通过。没有修改桌面输入源。'

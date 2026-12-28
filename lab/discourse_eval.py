@@ -79,7 +79,9 @@ def main():
     m=Dictionary()
     d=Decoder(m)
     try:
-        cases=authored() if args.split=='authored' else public(args.split,m.discourse.groups)
+        groups=json.loads((ROOT/'discourse.json').read_bytes())['groups']
+        cases=authored() if args.split=='authored' else public(
+            args.split,{tuple(k.split()):v for k,v in groups.items()})
         results=run(cases,m,d)
         summary={'all':score(results),
                  'multiple_clauses':score([r for r in results if '。' in r[1]]),

@@ -15,17 +15,13 @@ def verify():
     model = lexicon.Dictionary(backend='core')
     decoder = None
     try:
-        for name in ("ranker", "neural", "speller", "robust", "phrases", "disambiguator", "discourse"):
-            if getattr(model, name) is None:
-                raise RuntimeError(f"未能加载组件 {name}")
-        if not model.core or not model.core.priors:
-            raise RuntimeError('共享解码器或词库没有加载')
-        if model.ranker.native is None or not model.neural.fast:
-            raise RuntimeError('缺少 1.8 的只读统计索引或原生增量推断库')
-        if not model.phrases.usage:
-            raise RuntimeError("缺少同音字判别模型")
-        if model.ranker.db.execute('PRAGMA quick_check').fetchone() != ('ok',):
-            raise RuntimeError('词库未通过 SQLite 检查')
+        if (not model.core.priors or model.core.features != 31 or not model.phrases):
+            raise RuntimeError('未加载完整的本地词库和神经网络')
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect((ROOT/'language.sqlite').as_uri()+'?mode=ro&immutable=1',uri=True)) as db:
+            if db.execute('PRAGMA quick_check').fetchone() != ('ok',):
+                raise RuntimeError('词库未通过 SQLite 检查')
         decoder = lexicon.Decoder(model)
         for raw, expected in [('haode', '好的'), ('hsmw', '混世魔王')]:
             decoder.refresh(raw)
@@ -44,14 +40,19 @@ def verify():
         decoder.refresh('nimingtainyoukognma')
         if decoder.route!='core' or decoder.select(0)!=('你明天有空吗',19):
             raise RuntimeError('多错纠正失败')
-        parts = 'qing bang wo gai yi xia zhe duan dai ma'.split()
-        if not model.disambiguator.search(parts, '', ['请帮我改一下这段代码']):
-            raise RuntimeError('整句网络推断失败')
-        if not model.robust.search('nimingtainyoukognma', ''):
-            raise RuntimeError('纠错网络推断失败')
-        logits = model.discourse.predict(('换了一辆车','跑了一趟高速就没油了'))
-        if model.discourse.choose(logits, ('油耗', '友好')) != '油耗':
-            raise RuntimeError('跨句语义模型推断失败')
+        for raw,earlier,expected in (
+                ('qingbangwogaiyixiazheduandaima', (), '请帮我改一下这段代码'),
+                ('youhao', ('换了一辆车','跑了一趟高速就没油了'), '油耗'),
+                ('xbyiqichifnba', (), '下班一起吃饭吧'),
+                ('haoed', (), '好的')):
+            decoder.refresh(raw,earlier=earlier)
+            if decoder.select(0)!=(expected,len(raw)):
+                raise RuntimeError(f'原生重排或纠错自检失败 {raw}')
+        if decoder.edit(0)!='swap':
+            raise RuntimeError('原生拼写类型判断异常')
+        if set(sys.modules).intersection({'ranker','neural_lm','robust','context_lm',
+                                         'short_rank','spelling','discourse_lm'}):
+            raise RuntimeError('检测到旧版 Python 重排组件')
         decoder.toggle_traditional()
         if decoder.display('中国') != '中國':
             raise RuntimeError('OpenCC 加载失败')

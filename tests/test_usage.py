@@ -16,7 +16,7 @@ class Usage(unittest.TestCase):
     def setUpClass(cls):
         cls.model=Dictionary()
         cls.decoder=Decoder(cls.model)
-        assert cls.model.phrases.usage
+        assert cls.model.phrases
 
     @classmethod
     def tearDownClass(cls):
@@ -76,7 +76,7 @@ class Usage(unittest.TestCase):
             for content in ('not a model',json.dumps({'format':1,'weights':{'bias':'bad'}})):
                 (folder/'usage.json').write_text(content)
                 self.assertEqual(FullPinyin(folder).usage,{})
-        self.assertTrue(self.model.phrases.usage)
+        self.assertTrue(FullPinyin().usage)
 
 
 if __name__=='__main__':

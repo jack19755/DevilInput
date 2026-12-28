@@ -1,42 +1,52 @@
-# 混世魔王 2.1.0 · Ubuntu 与 Windows 离线拼音输入法
+# 混世魔王 2.2.0 · Ubuntu 与 Windows 共享离线核心
 
-[Windows x64 安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Setup.exe) · [Windows 安装与升级](windows/README.md) · [Ubuntu 一键安装](#ubuntu-一键安装)
+Ubuntu 使用 IBus，Windows 使用 TSF。两端共用 C++17 解码器，候选排序、整句输入、简拼、拼写纠错和跨句消歧都在本机运行。无需重新训练或安装 libpinyin。详见 [2.2 与 2.1 对照](docs/2.2性能对比.md) 和[模型与词库来源](NOTICE.md)。
 
-Ubuntu 使用 IBus，Windows 使用 TSF。全拼、简拼、纠错、上下文排序、生僻字翻页和英文直输都在本机运行。2.1 的安装和运行无需 libpinyin。部分词频和字词表由 Ubuntu 的公开资源离线转换而来。
+[2.2.0 正式发布页](https://github.com/jack19755/DevilInput/releases/tag/v2.2.0) · [Ubuntu 一键安装](#ubuntu-一键安装) · [Windows 安装与升级](windows/README.md)
 
-[Ubuntu 完整安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-ubuntu.tar.gz) · [模型和词库](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) · [版本说明](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0) · [与 2.0 对照](docs/2.1性能对比.md)
+| 平台 | 完整安装包 | 免安装试打包 |
+| --- | --- | --- |
+| Ubuntu GNOME | [Ubuntu 完整包](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-ubuntu.tar.gz) | [Ubuntu amd64 试打](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-ubuntu-portable.tar.gz) |
+| Windows x64 | [Windows 安装器](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-x64-Setup.exe) | [Windows 试打](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-x64-Portable.zip) |
+
+所有安装包和试打包都带有完整模型与词库。开发者可单独下载 [模型与词库包](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-models.tar.gz)。[SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/SHA256SUMS) 包含上述五个文件和 [Ubuntu 安装脚本](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/install.sh) 的校验值。
 
 ## Ubuntu 一键安装
 
 在 GNOME 桌面的终端以普通用户运行。脚本下载固定版本的完整包，核对 SHA-256 后安装到当前用户目录，重连 IBus 并恢复原输入源。无需重新训练。
 
 ```bash
-wget -qO- https://github.com/jack19755/DevilInput/releases/download/v2.1.0/install.sh | bash
+wget -qO- https://github.com/jack19755/DevilInput/releases/download/v2.2.0/install.sh | bash
 ```
 
 按 **Super + 空格** 切换到「混世魔王」。重连会让输入短暂停顿，请先完成正在编辑的拼音。仅在缺少系统依赖且允许联网时，安装程序会用 `sudo` 调用 APT。请勿对整个脚本使用 `sudo`。可先阅读 [install.sh](install.sh) 和 [setup.sh](setup.sh)。
 
+### 免安装试打
+
+**Ubuntu amd64** 用户可将试打包完整解压，在解压目录运行 `./try.sh`。图形窗口需要系统 Python 3、`python3-gi` 和 `gir1.2-gtk-3.0`。没有图形环境时可用 `./try.sh --text` 逐行试打，每行单独解码。两种方式都不修改系统输入法。若已下载 `install.sh`，也可使用以下命令只下载并启动试打包。
+
+```bash
+bash install.sh --preview
+```
+
+**Windows x64** 用户解压试打 ZIP 后打开 `DevilInput-Preview.exe`。试打窗口仅处理自己收到的按键，不注册系统键盘。
+
 ### 离线安装
 
-在有网络的电脑上下载 [v2.1.0 附件](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0)，将完整包和安装脚本复制到目标电脑的同一目录。目标电脑需已装好下列系统依赖。GitHub 自动生成的 Source code 归档不含完整模型。
-
-| 文件 | 用途 |
-| --- | --- |
-| [DevilInput-2.1.0-ubuntu.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-ubuntu.tar.gz) | 完整包，含 amd64 推断库、源码、模型、词库和安装程序 |
-| [DevilInput-2.1.0-models.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) | 已训练的神经网络、统计语言模型、读音表、词图、词库及元数据，供同版本源码使用 |
-| [install.sh](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/install.sh) | 联网或离线安装，内置完整包的 SHA-256 |
-| [SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/SHA256SUMS) | 上述三个附件的校验清单 |
+从 [发布页](https://github.com/jack19755/DevilInput/releases/tag/v2.2.0) 下载 `install.sh` 和 `DevilInput-2.2.0-ubuntu.tar.gz`，将它们放在同一目录，确认目标电脑已装好下列系统依赖。GitHub 自动生成的 Source code 归档不含完整模型。
 
 ```bash
 bash install.sh --offline --check && bash install.sh --offline
 ```
 
+只试打时请改用 `DevilInput-2.2.0-ubuntu-portable.tar.gz`，与脚本放在同一目录后执行 `bash install.sh --preview --offline`。也可加 `--check` 做无界面自检。
+
 只下载完整包和 `SHA256SUMS` 时，可在两个文件所在目录运行以下命令。
 
 ```bash
-grep '  DevilInput-2\.1\.0-ubuntu\.tar\.gz$' SHA256SUMS | sha256sum --check --strict &&
-tar -xzf DevilInput-2.1.0-ubuntu.tar.gz &&
-cd DevilInput-2.1.0 &&
+grep '  DevilInput-2\.2\.0-ubuntu\.tar\.gz$' SHA256SUMS | sha256sum --check --strict &&
+tar -xzf DevilInput-2.2.0-ubuntu.tar.gz &&
+cd DevilInput-2.2.0 &&
 bash setup.sh --offline
 ```
 
@@ -50,25 +60,34 @@ bash setup.sh --offline
 
 ## 为源码恢复模型和词库
 
-在干净的 [v2.1.0 源码](https://github.com/jack19755/DevilInput/tree/v2.1.0) 目录上一级放置 `DevilInput-2.1.0-models.tar.gz` 和发布附件 `SHA256SUMS`。从源码根目录执行以下命令。只解压运行资源，避免把模型包内部的校验清单写入源码根目录。源码编译需要 g++。
+在干净的 [v2.2.0 源码](https://github.com/jack19755/DevilInput/tree/v2.2.0) 目录上一级放置 `DevilInput-2.2.0-models.tar.gz` 和发布附件 `SHA256SUMS`。从源码根目录执行以下命令。只解压运行资源，避免把模型包内部的校验清单写入源码根目录。源码编译需要 g++。
 
 ```bash
-(cd .. && grep '  DevilInput-2\.1\.0-models\.tar\.gz$' SHA256SUMS | sha256sum --check --strict) &&
-tar -xzf ../DevilInput-2.1.0-models.tar.gz --strip-components=1 --wildcards \
-  'DevilInput-2.1.0-models/*.nn' 'DevilInput-2.1.0-models/*.bin' \
-  'DevilInput-2.1.0-models/*.json' 'DevilInput-2.1.0-models/english.txt' \
-  'DevilInput-2.1.0-models/language.sqlite' &&
+(cd .. && grep '  DevilInput-2\.2\.0-models\.tar\.gz$' SHA256SUMS | sha256sum --check --strict) &&
+tar -xzf ../DevilInput-2.2.0-models.tar.gz --strip-components=1 --wildcards \
+  'DevilInput-2.2.0-models/*.nn' 'DevilInput-2.2.0-models/*.bin' \
+  'DevilInput-2.2.0-models/*.json' 'DevilInput-2.2.0-models/english.txt' \
+  'DevilInput-2.2.0-models/language.sqlite' &&
 bash neural/build.sh &&
 bash setup.sh --check --offline
 ```
 
 自检通过后可执行 `bash setup.sh --offline`。来源和许可见 [NOTICE.md](NOTICE.md)。自行重建请看 [MODEL.md](MODEL.md) 和[词库重建步骤](docs/1.2评测与重建.md)。
 
-## Windows x64 2.1.0
+## Windows x64 2.2.0
 
-[Windows 发布页](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0-win) · [单文件安装器](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Setup.exe) · [免安装试打包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Portable.zip) · [安装、卸载与构建](windows/README.md)
+[Windows 发布页](https://github.com/jack19755/DevilInput/releases/tag/v2.2.0) · [单文件安装器](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-x64-Setup.exe) · [免安装试打包](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-x64-Portable.zip) · [安装、卸载与构建](windows/README.md)
 
-使用相同的 C++ 解码核心和 Ubuntu 2.1.0 的 22 个模型与词库资源，运行时无需 Python。使用旧预览版时请先用原安装器卸载。安装后按 **Win + 空格** 切换。安装包尚未进行 Authenticode 签名，部分 Windows 策略可能限制加载。
+共用 22 份基础资源和同一份统计索引 `desktop.bin`，Windows 运行时无需 Python。升级请先用原安装器卸载旧版，再运行 2.2.0 安装器。安装后按 **Win + 空格** 切换。安装包尚未进行 Authenticode 签名，部分 Windows 策略可能限制加载。
+
+## 生成发行附件
+
+在同版本源码目录恢复模型后执行 `bash neural/build.sh` 和 `bash windows/build.sh`。完整打包命令如下。它会检查 Windows 文件摘要和两端的模型一致性，生成两个 Ubuntu 包、模型和词库包、安装脚本及统一校验清单。源码文件需已加入 Git。发布前记得提交更新了校验值的安装脚本。
+
+```bash
+/usr/bin/python3 -IB scripts/build_release.py --windows-dir build/win22/dist --pin
+(cd build/release/DevilInput-2.2.0 && sha256sum -c SHA256SUMS)
+```
 
 ## 上下文与输入性能
 
@@ -176,9 +195,9 @@ bash setup.sh --check --offline
 
 ## 架构与数据
 
-混世魔王是独立的 IBus 引擎。GNOME 显示候选窗口，Python 管理按键、调度和选词，C++17 负责拼音切分、字词检索、词图搜索、神经推断和纠错搜索。
+混世魔王是独立的 IBus 引擎。GNOME 显示候选窗口，Python 负责 IBus 事件、简繁显示及候选页的呈现，C++17 返回已排序的文本、消费长度、纠错提示和编辑类型。
 
-- 2.1 依赖 IBus、Python 3、PyGObject、GNOME 设置、OpenCC 和 C++ 运行库。amd64 提供编译好的动态库，其他支持的架构需用本机 g++ 编译。系统智能拼音可与本输入法共存。
+- 2.2 依赖 IBus、Python 3、PyGObject、GNOME 设置、OpenCC 和 C++ 运行库。amd64 提供编译好的动态库，其他支持的架构需用本机 g++ 编译。系统智能拼音可与本输入法共存。
 - 本地生成的词图、单字表、英文原词和模型在运行时只读。重建公开语料索引所需的开发依赖见 [MODEL.md](MODEL.md)。
 - 不访问旧输入法的个人数据，不保存按键日志，不读剪贴板或应用已有文字。密码、PIN 或私密输入框按 IBus 标记透传。已提交的内容由接收文字的应用处理。
 - 已开启全拼、简拼、拼写纠错及候选分段。个人调频、双拼、表情联想及原版 Lua 扩展没有移植，候选顺序与智能拼音可能不同。顶部菜单切换的模式随引擎进程退出而重置。
@@ -208,4 +227,4 @@ bash setup.sh --check --offline
 
 用户级安装位置为 `~/.local/share/hunshimowang/`。当前版本的 [IBus 1.5.29](https://github.com/ibus/ibus/blob/1.5.29/src/ibusregistry.c#L228-L262) 需要显式扩展组件搜索路径。安装器通过 `~/.config/systemd/user/org.freedesktop.IBus.session.GNOME.service.d/70-hunshimowang.conf` 将本组件目录追加到原有路径，重建 IBus 引擎注册缓存，并在 GNOME 输入源列表中追加本引擎。卸载仅移除本项目对应的条目和文件。
 
-开发阶段使用本机 Ubuntu 的公开拼音表构建静态索引。旧版对照实验还需要对应版本的系统 libpinyin，2.1 日常使用无需安装它。程序授权为 GPL-3.0-or-later，见 COPYING。系统软件包按各自许可提供。个人版附带本地统计模型，来源与限制见 MODEL.md。
+开发阶段使用本机 Ubuntu 的公开拼音表构建静态索引。旧版对照实验还需要对应版本的系统 libpinyin，2.2 日常使用无需安装它。程序授权为 GPL-3.0-or-later，见 COPYING。系统软件包按各自许可提供。个人版附带本地统计模型，来源与限制见 MODEL.md。

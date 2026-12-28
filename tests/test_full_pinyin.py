@@ -3,11 +3,11 @@ from pathlib import Path
 import sys
 import unittest
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import lexicon
+from tests.reference import isolated_decoder
 from short_rank import FullPinyin,pack
 
 
@@ -79,24 +79,19 @@ class FullSpelling(unittest.TestCase):
     def test_resource_and_fallback(self):
         self.assertNotEqual(pack('你好吗'),pack('好吗'))
         self.assertEqual(pack('ab'),0)
-        self.assertGreater(self.model.phrases.weight('水浒传'),0)
+        self.assertGreater(FullPinyin().weight('水浒传'),0)
         with TemporaryDirectory() as folder:
             path=Path(folder)
             (path/'phrase_prior.bin').write_bytes(b'incomplete')
             with self.assertRaises(ValueError):
                 FullPinyin(path)
-        with patch.object(lexicon,'FullPinyin',side_effect=OSError('missing')):
-            model=lexicon.Dictionary()
-            d=lexicon.Decoder(model)
-            try:
-                self.assertIsNone(model.phrases)
-                d.refresh('nizaima')
-                self.assertEqual(d.items[0][0],self.words('nizaima',refine=False)[0])
-                d.refresh('haoed')
-                self.assertEqual(d.select(0),('好的',5))
-            finally:
-                d.close()
-                model.close()
+        with isolated_decoder('phrase_prior.bin') as (model,d):
+            self.assertFalse(model.phrases)
+            self.assertTrue(model.core.features & 1)
+            d.refresh('nizaima')
+            self.assertEqual(d.items[0][0],self.words('nizaima',refine=False)[0])
+            d.refresh('haoed')
+            self.assertEqual(d.select(0),('好的',5))
 
 
 if __name__=='__main__':

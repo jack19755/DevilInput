@@ -10,7 +10,9 @@ else
     tmp=$(mktemp ./build/nn/loader.XXXXXXXX)
     trap 'rm -- "$tmp" 2>/dev/null || true' EXIT
     /usr/bin/python3 -IB core/topicbuild.py build/nn/topic.inc
-    g++ "${opts[@]}" -Ibuild/nn -fno-math-errno -fno-signed-zeros -fno-trapping-math -fassociative-math \
+    /usr/bin/python3 -IB core/phrasebuild.py build/nn/phrase.inc
+    /usr/bin/python3 -IB core/statbuild.py --models . --output desktop.bin
+    g++ "${opts[@]}" -pthread -Ibuild/nn -fno-math-errno -fno-signed-zeros -fno-trapping-math -fassociative-math \
         -fPIC -shared -Wl,-z,relro,-z,now neural/decode.cc neural/spelling.cc neural/noisy.cc neural/context.cc neural/discourse.cc neural/ngram.cc core/decoder.cpp core/ubuntu.cc -o "$tmp"
     chmod 755 "$tmp"
     mv "$tmp" hunshi_neural.so

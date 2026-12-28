@@ -61,8 +61,8 @@ def documentation(payload):
     readme = '\n\n'.join((ROOT / 'windows' / f).read_text() for f in ('README.md', 'registration.md'))
     (payload / 'README.txt').write_text(readme, encoding='utf-8-sig')
     notices = [(ROOT / 'NOTICE.md').read_text(),
-               '## Windows 版说明\n\n2.1.0 沿用 Ubuntu 2.1.0 的 22 个词库、模型及配套文件。'
-               '构建时通过 core/statbuild.py 从同一批资源生成 Windows 辅助索引 desktop.bin。'
+               '## Windows 版说明\n\n2.2.0 复用 Ubuntu 2.1.0 的 22 个词库、模型及配套文件。'
+               '构建时通过 core/statbuild.py 从同一批资源生成两端共用的辅助索引 desktop.bin。'
                '原始资源的版本和来源见上文。下附语料许可及署名文件。']
     for glob in ['*/LICENSE*.txt', '*/COPYRIGHT*.txt', '*/SOURCES.md']:
         for f in sorted((ROOT / 'corpus').glob(glob)):

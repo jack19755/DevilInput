@@ -98,7 +98,9 @@ class SharedEngine(unittest.TestCase):
             d.refresh(code)
             self.assertTrue(d.items)
             self.assertEqual(d.route,'core')
-            self.assertFalse(d.pending or d.single_job)
+            self.assertTrue(d.active)
+            d.clear()
+            self.assertFalse(d.active)
 
     def test_word_graph_without_neural_network(self):
         d=self.engine()

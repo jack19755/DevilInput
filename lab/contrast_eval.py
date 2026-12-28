@@ -1,5 +1,9 @@
 #!/usr/bin/python3
-"""Paired diagnosis of fluent, correctly typed Mandarin. No observation of a desktop."""
+"""Historical dialogue ablation for the Python engine.
+
+Pass --engine-dir with an extracted, trusted 2.1.0 (or earlier) complete
+package. For the shared C++ pipeline compare full engines with perf22.py.
+"""
 import json
 from hashlib import sha256
 from collections import Counter,defaultdict
@@ -9,6 +13,12 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'lab')]
 from corpus.contrast import prepare
+if '--engine-dir' in sys.argv:
+    pos=sys.argv.index('--engine-dir')
+    if pos+1==len(sys.argv):raise SystemExit('Expected an extracted engine directory')
+    engine=Path(sys.argv[pos+1]).resolve()
+    if not (engine/'lexicon.py').is_file():raise SystemExit('Missing lexicon.py')
+    sys.path.insert(0,str(engine))
 import lexicon,short_eval,eval12,eval14
 PUBLIC='1b9840c7c1e1acc486d5f9f5754d68d2b68968964d67becb1274d9e7420048a4'
 OUT=ROOT/'build/bench16'
@@ -65,6 +75,9 @@ def controls(d):
 
 
 def main():
+    if not hasattr(lexicon,'FullPinyin'):
+        raise SystemExit('Historical test requires --engine-dir pointing to a trusted Python engine. '
+                         'Use lab/perf22.py to evaluate 2.2.0.')
     tasks={'contrast':prepare.challenge()}
     if '--public' in sys.argv:
         public=(OUT/'public.json').read_bytes()

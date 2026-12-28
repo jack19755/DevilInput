@@ -75,12 +75,13 @@ class Probe:
                     mapped=bool(mapped), legacy_calls=dict(self.total), observed=self.available)
 
 
-def initialize(module, standalone):
+def initialize(module, standalone, probe_type=Probe):
     global probe
-    probe = Probe(module)
+    probe = probe_type(module)
     model = module.Dictionary(backend='core' if standalone else 'auto')
     if getattr(model,'core',None) is None:
         raise RuntimeError('Shared core unavailable in test worker')
+    probe.features = getattr(model.core, "features", None)
     return model
 
 
@@ -132,9 +133,9 @@ def capture(pipes):
     return {name:dict(pipe.recv(),init_ms=pipe.load_ms) for name,pipe in pipes.items()}
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--baseline',type=Path,default=BUILD/'baseline')
+def main(*,build=BUILD,description=__doc__,probe_type=Probe,audit=None):
+    parser=argparse.ArgumentParser(description=description)
+    parser.add_argument('--baseline',type=Path,default=build/'baseline')
     parser.add_argument('--new',type=Path,default=ROOT)
     parser.add_argument('--repeats',type=int,default=3)
     modes=parser.add_mutually_exclusive_group()
@@ -176,14 +177,14 @@ def main():
                 dev_excludes=['public','history/authored'] if args.dev else [])
     failed=hit=False
     with ExitStack() as stack:
-        tmp=stack.enter_context(tempfile.TemporaryDirectory(prefix='perf21-'))
+        tmp=stack.enter_context(tempfile.TemporaryDirectory(prefix=build.name+'-'))
         os.environ.update(HOME=tmp,XDG_RUNTIME_DIR=tmp,XDG_CACHE_HOME=tmp,XDG_DATA_HOME=tmp,
                           GSETTINGS_BACKEND='memory')
         for key in ('DBUS_SESSION_BUS_ADDRESS','IBUS_ADDRESS','DISPLAY','WAYLAND_DISPLAY'):
             os.environ.pop(key,None)
         pipes={}
         for name,path in zip(old.ENGINES,(args.baseline,args.new)):
-            factory=partial(initialize,standalone=(name=='new' and args.no_legacy))
+            factory=partial(initialize,standalone=(name=='new' and args.no_legacy),probe_type=probe_type)
             pipes[name]=stack.enter_context(old.engine(path,dispatch,factory=factory))
         report['snapshots']={'initialized':capture(pipes)}
         runs=[]
@@ -223,6 +224,8 @@ def main():
                                      for s in report['snapshots'].values())
     print('resources',report['resources'])
     print('no_legacy_verified',report['no_legacy_verified'])
+    if audit is not None:
+        failed |= not audit(report)
     if args.json:
         args.json.parent.mkdir(exist_ok=True,parents=True)
         args.json.write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')

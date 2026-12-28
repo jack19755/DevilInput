@@ -126,13 +126,13 @@ class DesktopStats {
 public:
     explicit DesktopStats(const std::filesystem::path& folder){
         index.open(folder/"desktop.bin");
-        priors.open(folder/"phrase_prior.bin");
+        if(std::filesystem::is_regular_file(folder/"phrase_prior.bin"))priors.open(folder/"phrase_prior.bin");
         Blob ngram;
         ngram.open(folder/"ngram.bin");
         check(index.size>=136 && !std::memcmp(index.data,"DEVSTA21",8));
         check(ngram.size>72 && !std::memcmp(ngram.data,"HSMWNG18",8) &&
               !std::memcmp(index.data+40,ngram.data+8,64));
-        check((priors.size-40)%8==0 && !std::memcmp(priors.data,"HSMWpri1",8) &&
+        if(priors.data)check((priors.size-40)%8==0 && !std::memcmp(priors.data,"HSMWpri1",8) &&
               !std::memcmp(index.data+104,priors.data+8,32));
         Cursor c{index.data+136,index.size-136};
         literals.load(c);
@@ -146,7 +146,9 @@ public:
     bool english(std::string_view raw) const {
         return raw.size()>=3 && literals.find(raw).p;
     }
+    bool hasPriors() const {return bool(priors.data);}
     int weight(std::wstring_view word) const {
+        if(!hasPriors())return 0;
         uint64_t k=phraseKey(word);
         if(!k)return 0;
         size_t n=(priors.size-40)/8,lo=0,hi=n;
@@ -162,11 +164,6 @@ public:
     }
     void appendTail(std::string_view raw,Page& page) const {
         auto& rows=page.choices;
-        if(english(raw)){
-            std::wstring literal(raw.begin(),raw.end());
-            if(std::none_of(rows.begin(),rows.end(),[&](const Choice& c){return c.text==literal;}))
-                rows.insert(rows.begin()+std::min<size_t>(3,rows.size()),{std::move(literal),raw.size(),{}});
-        }
         auto py=std::string_view(page.spelling).substr(0,page.spelling.find_first_of(" '"));
         if(py.empty()||raw.substr(0,py.size())!=py)return;
         auto c=characters.find(py);
@@ -178,13 +175,14 @@ public:
         for(const auto& item:rows)if(item.text.size()==1)seen.insert(item.text.front());
         for(auto ch:chars)if(seen.insert(ch).second)rows.push_back({std::wstring(1,ch),used,{}});
     }
-private:
+public:
     // ranker.py: word frequency, contiguous cues on either side, up to
     // two distant associations and the strongest explicit topic anchor.
     struct Term {
         std::wstring text;
         unsigned count,role;
-        double score=0,signal=0;
+        double score=0,signal=0,prior=0;
+        std::string spelling;
     };
     using Terms=std::vector<Term>;
     Terms terms(std::string_view code,std::string_view sounds,
@@ -195,17 +193,16 @@ private:
         for(unsigned n=c.byte();n;n--){
             auto text=c.wide();
             size_t used=0;
-            bool aligned=true;
+            std::string spelling;
             for(size_t j=0;j<text.size();j++){
                 size_t width=c.byte();
                 check(width&&width<=code.size()-used);
-                size_t start=used+j;
-                if(start>sounds.size()||sounds.substr(start,width)!=code.substr(used,width)||
-                   (j && sounds[start-1]!=' '))aligned=false;
+                if(j)spelling+=' ';
+                spelling+=code.substr(used,width);
                 used+=width;
             }
             check(used==code.size());
-            Term t{std::move(text),c.read<uint16_t>(),c.byte()};
+            Term t{std::move(text),c.read<uint16_t>(),c.byte(),0,0,0,std::move(spelling)};
             unsigned nearby=c.byte(),following=c.byte(),skips=c.byte(),anchors=c.byte();
             double prior=std::min(2.65,.41*std::log1p(t.count));
             if(t.role==3)prior+=t.text.size()==2?1.35:2.1;
@@ -247,9 +244,14 @@ private:
             double skip=std::min(2.5,high+second);
             t.score=prior+std::min(4.,before)+std::min(3.,after)+skip+hint;
             t.signal=before+after+skip+hint;
-            if(aligned&&sounds.size()==used+t.text.size()-1)rows.push_back(std::move(t));
+            t.prior=prior;
+            if(sounds.empty()||sounds==t.spelling)rows.push_back(std::move(t));
         }
         return rows;
+    }
+    double boundary(std::wstring_view left,std::wstring_view word,std::wstring_view right) const {
+        return ngram_boundary(counts.get(),std::wstring(left).c_str(),std::wstring(word).c_str(),
+                              std::wstring(right).c_str());
     }
     std::pair<double,std::wstring> winner(const Terms& rows,const std::wstring& old,
                                           const std::wstring& left,const std::wstring& right,
@@ -301,110 +303,98 @@ private:
         }
         return sum;
     }
-    static void promote(Page& page,const std::wstring& word,size_t used,size_t pos){
-        auto& rows=page.choices;
-        auto it=std::find_if(rows.begin(),rows.end(),[&](const Choice& x){return x.text==word;});
-        if(it!=rows.end()){
-            if(pos||it==rows.begin()||it->used!=used)return;
-            std::rotate(rows.begin(),it,it+1);
-        }else rows.insert(rows.begin()+std::min(pos,rows.size()),{word,used,{},true});
-    }
-public:
-    void rerank(std::string_view raw,std::wstring_view left,Page& page) const {
-        auto& rows=page.choices;
-        if(rows.empty()||raw.size()<4||raw.size()>96||rows.front().used!=raw.size()||
-           !rows.front().hint.empty())return;
-        auto base=rows.front().text;
-        if(base.size()<2||base.size()>32)return;
-        // A boundary is legal only at a syllable end. Check all raw letters
-        // and separators before considering any word or span replacement.
-        std::string_view py=page.spelling;
+    // Compare words and aligned spans exactly as in the 2.1 backoff model.
+    // Candidates spanning an explicit apostrophe cannot change that boundary.
+    std::pair<std::wstring,Labels> propose(const std::string& raw,const std::string& spelling,
+            const std::wstring& original,const std::wstring& prefix,bool context,
+            const Labels& full) const {
         std::string code;
-        std::vector<size_t> cuts{0};
-        size_t pos=0;
-        for(char ch:py){
-            if(ch==' '){
-                if(pos<raw.size()&&raw[pos]=='\'')pos++;
-                cuts.push_back(code.size());
-            }else{
-                if(pos>=raw.size()||ch!=raw[pos++]||ch<'a'||ch>'z')return;
-                code+=ch;
-            }
+        std::vector<size_t> forced;
+        for(char ch:raw){
+            if(ch==39)forced.push_back(code.size());
+            else code+=ch;
         }
-        if(pos<raw.size()&&raw[pos]=='\'')pos++;
-        if(pos!=raw.size()||cuts.size()!=base.size())return;
-        cuts.push_back(code.size());
-        if(left.size()>32)left.remove_prefix(left.size()-32);
-        std::wstring prefix(left);
-        auto all=terms(code,py,left,{});
-        auto direct=winner(all,base,prefix,{},false);
-        if(direct.first>0)base=std::move(direct.second);
-        else if(base.size()>=4){
-            // Compare up to three complete paths with an explicit head prior.
-            double best=sentence(base,prefix);
-            for(size_t i=1;i<std::min<size_t>(3,rows.size());i++){
-                const auto& c=rows[i];
-                if(!c.sentence||c.used!=raw.size()||c.text.size()!=base.size()||!c.hint.empty())continue;
-                double v=sentence(c.text,prefix)-1.8-.4*(i-1);
-                if(v>best && weight(c.text)+4>=weight(base)){best=v;base=c.text;}
-            }
-            using Edit=std::tuple<double,size_t,size_t,std::wstring>;
-            std::vector<Edit> edits;
-            for(size_t i=0;i+1<base.size();i++){
-                for(size_t j=i+2;j<=base.size()&&j<=i+5;j++){
-                    if((i==0&&j==base.size())||cuts[j]-cuts[i]<4)continue;
-                    std::string_view key=std::string_view(code).substr(cuts[i],cuts[j]-cuts[i]);
-                    auto sounds=py.substr(cuts[i]+i,key.size()+j-i-1);
-                    auto old=base.substr(i,j-i);
-                    auto before=prefix+base.substr(0,i);
-                    if(before.size()>32)before.erase(0,before.size()-32);
-                    auto after=base.substr(j);
-                    auto group=terms(key,sounds,before,after);
-                    if(std::none_of(group.begin(),group.end(),[&](const Term& t){
-                        return t.text==old||(t.role==3&&j-i>=3);
-                    }))continue;
-                    auto pick=winner(group,old,before,after,true);
-                    if(pick.first>0)edits.emplace_back(pick.first,i,j,std::move(pick.second));
+        auto all=terms(code,{},prefix,{});
+        auto discard=[&](const Term& t){
+            if(!context&&!t.role&&t.count<6)return true;
+            if(forced.empty())return false;
+            for(size_t cut:forced){
+                size_t n=0;
+                for(char ch:t.spelling){
+                    if(ch==' '&&n==cut)break;
+                    if(ch!=' ')++n;
                 }
+                if(n!=cut)return true;
             }
-            std::sort(edits.rbegin(),edits.rend());
-            uint64_t chosen=0;
-            for(const auto& edit:edits){
-                const auto& [gain,i,j,replacement]=edit;
-                uint64_t mask=(uint64_t(1)<<j)-(uint64_t(1)<<i);
-                if(chosen&mask)continue;
-                auto changed=base;
-                changed.replace(i,j-i,replacement);
-                if(sentence(changed,prefix)+gain<sentence(base,prefix))continue;
-                base=std::move(changed);
-                if(chosen)break;
-                chosen=mask;
-            }
-        }
-        for(size_t i=0;i+2<base.size();i++){
-            if(base[i]!=L'在'||py.substr(cuts[i]+i,cuts[i+1]-cuts[i])!="zai")continue;
-            auto before=prefix+base.substr(0,i);
-            auto after=base.substr(i+1);
-            auto ends=[&](std::wstring_view word){
-                return before.size()>=word.size()&&before.compare(before.size()-word.size(),word.size(),word)==0;
-            };
-            bool protect=false;
-            for(auto w:{L"正",L"现",L"所",L"存",L"还",L"一直",L"仍",L"就",L"都",L"总",L"常",L"刚才",L"好像"})
-                protect|=ends(w);
-            for(auto w:{L"多大",L"多久",L"多少",L"多伦多",L"多家",L"多个",L"多发区",L"多发地"})
-                protect|=after.find(w)==0;
-            if((ends(L"你")||ends(L"他")||ends(L"她")||ends(L"我"))&&
-                (after.back()==L'吗'||after.back()==L'呢'))protect=true;
-            if(!protect&&odds(before,after)>=.8)base[i]=L'再';
-        }
-        if(base!=rows.front().text)promote(page,base,raw.size(),0);
+            return false;
+        };
+        all.erase(std::remove_if(all.begin(),all.end(),discard),all.end());
+        auto direct=winner(all,original,prefix,{},false);
         std::stable_sort(all.begin(),all.end(),[](const Term& a,const Term& b){
             return a.count+100*(a.role==3)>b.count+100*(b.role==3);
         });
-        size_t added=0;
-        for(size_t i=0;i<std::min<size_t>(all.size(),3)&&added<2;i++){
-            if(all[i].role||all[i].count>=4)promote(page,all[i].text,raw.size(),3+added++);
+        Labels extra;
+        for(size_t i=0;i<std::min<size_t>(3,all.size())&&extra.size()<2;i++)
+            if(all[i].role||all[i].count>=4)extra.push_back(all[i].text);
+        if(direct.first>0)return {direct.second,extra};
+        if(all.size()==1&&all[0].role==3&&all[0].text.size()>=3&&all[0].text.size()!=original.size())
+            return {all[0].text,extra};
+        std::pair<std::wstring,Labels> result{{},std::move(extra)};
+        if(!context||original.size()<4||original.size()>32||!forced.empty()||
+           std::any_of(original.begin(),original.end(),[](auto ch){return ch<0x4e00||ch>0x9fff;}))
+            return result;
+        std::vector<size_t> cuts{0};
+        std::string_view py=spelling;
+        size_t pos=0;
+        for(char ch:py){
+            if(ch==' ')cuts.push_back(pos);
+            else if(pos>=raw.size()||raw[pos++]!=ch)return result;
         }
+        if(pos!=raw.size()||cuts.size()!=original.size())return result;
+        cuts.push_back(pos);
+        auto base=original;
+        if(full.size()>1){
+            double best=sentence(base,prefix);
+            for(size_t i=1;i<full.size();i++){
+                if(full[i].size()!=base.size())continue;
+                double v=sentence(full[i],prefix)-1.8-.4*(i-1);
+                if(v>best){best=v;base=full[i];}
+            }
+        }
+        using Edit=std::tuple<double,size_t,size_t,std::wstring>;
+        std::vector<Edit> edits;
+        for(size_t i=0;i+1<base.size();i++){
+            for(size_t j=i+2;j<=base.size()&&j<=i+5;j++){
+                if((i==0&&j==base.size())||cuts[j]-cuts[i]<4)continue;
+                std::string_view key=std::string_view(code).substr(cuts[i],cuts[j]-cuts[i]);
+                auto sounds=py.substr(cuts[i]+i,key.size()+j-i-1);
+                auto old=base.substr(i,j-i);
+                auto before=prefix+base.substr(0,i);
+                if(before.size()>32)before.erase(0,before.size()-32);
+                auto after=base.substr(j);
+                auto group=terms(key,sounds,before,after);
+                if(std::none_of(group.begin(),group.end(),[&](const Term& t){
+                    return t.text==old||(t.role==3&&j-i>=3);
+                }))continue;
+                auto pick=winner(group,old,before,after,true);
+                if(pick.first>0)edits.emplace_back(pick.first,i,j,std::move(pick.second));
+            }
+        }
+        std::sort(edits.rbegin(),edits.rend());
+        uint64_t chosen=0;
+        for(const auto& edit:edits){
+            const auto& [gain,i,j,replacement]=edit;
+            uint64_t mask=(uint64_t(1)<<j)-(uint64_t(1)<<i);
+            if(chosen&mask)continue;
+            auto changed=base;
+            changed.replace(i,j-i,replacement);
+            if(sentence(changed,prefix)+gain<sentence(base,prefix))continue;
+            base=std::move(changed);
+            if(chosen)break;
+            chosen=mask;
+        }
+        if(base!=original)result.first=std::move(base);
+        return result;
     }
 };
 }

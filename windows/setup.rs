@@ -82,7 +82,7 @@ fn message(text: &str, style: u32) -> i32 {
         MessageBoxW(
             null_mut(),
             wide(text).as_ptr(),
-            wide("混世魔王拼音 2.1.0 · Windows x64").as_ptr(),
+            wide("混世魔王拼音 2.2.0 · Windows x64").as_ptr(),
             style,
         )
     }

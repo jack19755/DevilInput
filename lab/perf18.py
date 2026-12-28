@@ -90,6 +90,14 @@ def holdouts(suites, *, domains=False, split='test'):
 
 
 def check_components(m):
+    # 2.2 reports the native model set instead of constructing Python
+    # ranking, spelling and network objects solely for diagnostics.
+    core = getattr(m, 'core', None)
+    if hasattr(core, 'features'):
+        mask = core.features
+        if type(mask) is not int or mask & 31 != 31:
+            raise RuntimeError(f'Incomplete native model set: {mask!r}')
+        return
     for name in ('ranker', 'neural', 'speller', 'robust', 'phrases', 'disambiguator', 'discourse'):
         if getattr(m, name, None) is None:
             raise RuntimeError(f'Unexpected fallback: {name}')

@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out="$PWD/build/win21"
+out="$PWD/build/win22"
 dist="$out/dist"
 bin="$out/payload"
 obj="$out/obj"
 mkdir -p "$bin" "$obj" "$dist"
-version=2.1.0
+version=2.2.0
 stem="DevilInput-$version-x64"
 py=${PYTHON:-/usr/bin/python3}
 prefix=${CROSS:-x86_64-w64-mingw32-}
@@ -19,6 +19,7 @@ if [[ -n ${RIME_DIR:-} && -z ${CORE_DICTIONARY:-} ]]; then
     export CORE_DICTIONARY="$obj/dictionary.bin"
 fi
 "$py" -B core/topicbuild.py "$obj/topic.inc"
+"$py" -IB core/phrasebuild.py "$obj/phrase.inc"
 "$py" windows/icon.py "$obj/brand.ico"
 rc(){
     "${prefix}windres" -I"$obj" -Iwindows -D"IS_$1" windows/version.rc -O coff -o "$obj/$1.res"
@@ -36,7 +37,7 @@ compile(){
     local f=$1 n=${1##*/}
     local o="$obj/${n%.*}.o"
     if [[ ! -f $o || $f -nt $o || windows/build.sh -nt $o ||
-          ( $f == core/decoder.cpp && "$obj/topic.inc" -nt $o ) ]] || find windows core neural -name '*.hpp' -newer "$o" -print -quit | grep -q .; then
+          ( $f == core/decoder.cpp && ( "$obj/topic.inc" -nt $o || "$obj/phrase.inc" -nt $o ) ) ]] || find windows core neural -name '*.hpp' -newer "$o" -print -quit | grep -q .; then
         "$cxx" "${flags[@]}" -c "$f" -o "$o.new" && mv "$o.new" "$o"
     fi
 }

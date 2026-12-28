@@ -1,4 +1,5 @@
 """No desktop calls. Every test has fake GNOME, IBus and systemd state."""
+from hashlib import sha256
 import importlib.util
 import os
 from pathlib import Path
@@ -10,14 +11,17 @@ from unittest.mock import Mock, patch
 
 SOURCE = Path(__file__).resolve().parents[1] / 'manage.py'
 ORIGINAL = [('xkb', 'us'), ('ibus', 'libpinyin')]
-ROBUST_FILES = ('robust.py', 'noisy_fwd.nn', 'noisy_rev.nn', 'noisy.json')
-PHRASE_FILES = ('short_rank.py', 'phrase_prior.bin')
+ROBUST_FILES = ('noisy_fwd.nn', 'noisy_rev.nn', 'noisy.json')
+PHRASE_FILES = ('phrase_prior.bin',)
 USAGE_FILES = ('usage.json',)
-LOCAL_FILES = ('lattice.bin', 'characters.json', 'english.txt')
+NATIVE_FILES = ('desktop.bin',)
+RETIRED = {'ranker.py', 'neural_lm.py', 'spelling.py', 'robust.py', 'short_rank.py',
+           'context_lm.py', 'discourse_lm.py'}
+LOCAL_FILES = ('lattice.bin', 'characters.json', 'english.txt') + NATIVE_FILES
 CORE_FILES = ('desktop_core.py', 'core.json', 'dictionary.bin', 'lexical.bin') + LOCAL_FILES
 LOOKUP_FILES = ('ngram.bin',) + CORE_FILES
-DISCOURSE_FILES = ('discourse_lm.py', 'discourse.nn', 'discourse.json') + LOOKUP_FILES
-CONTEXT_FILES = ('context_lm.py', 'context.nn', 'context.json') + DISCOURSE_FILES
+DISCOURSE_FILES = ('discourse.nn', 'discourse.json') + LOOKUP_FILES
+CONTEXT_FILES = ('context.nn', 'context.json') + DISCOURSE_FILES
 
 
 class InstallTests(unittest.TestCase):
@@ -49,6 +53,10 @@ class InstallTests(unittest.TestCase):
         m.write(m.ROOT / template, (SOURCE.parent / template).read_bytes())
         for name in m.FILES:
             m.write(m.ROOT / name, b'new ' + name.encode())
+        self.assertEqual(set(m.RETIRED), RETIRED)
+        for name in RETIRED:
+            old = b'previous ' + name.encode()
+            m.RETIRED[name] = (len(old), sha256(old).hexdigest())
         m.os = SimpleNamespace(geteuid=lambda: 1000, environ={}, replace=os.replace)
         m.time = SimpleNamespace(sleep=lambda _: None)
         m.run = Mock(side_effect=self.run_command)
@@ -104,10 +112,11 @@ class InstallTests(unittest.TestCase):
         m = self.m
         self.previous_install(version)
         m.update(True, True)
-        self.assertEqual(m.ET.parse(m.XML).findtext('version'), '2.1.0')
+        self.assertEqual(m.ET.parse(m.XML).findtext('version'), '2.2.0')
         self.assertEqual(self.active, m.ID)
         self.assertEqual(self.sources, ORIGINAL + [m.ENTRY])
         self.assertEqual(set(m.FILES) - set(m.OWNED_FILES[version]), set(added))
+        self.assertFalse(any((m.APP / name).exists() for name in RETIRED))
         for name in added:
             self.assertEqual((m.APP / name).read_bytes(), (m.ROOT / name).read_bytes())
         m.update(False, False)
@@ -142,6 +151,58 @@ class InstallTests(unittest.TestCase):
 
     def test_failed_upgrade_restores_180(self):
         self.check_failed_upgrade('1.8.0')
+
+    def test_upgrade_from_210(self):
+        self.assertEqual(set(self.m.OWNED_FILES['2.1.0']) - set(self.m.FILES), RETIRED)
+        self.check_upgrade('2.1.0', NATIVE_FILES)
+
+    def test_failed_upgrade_restores_210(self):
+        self.check_failed_upgrade('2.1.0')
+
+    def test_failed_retirement_rolls_back(self):
+        m = self.m
+        self.previous_install('2.1.0')
+        before = self.snapshot()
+        original_unlink = Path.unlink
+
+        def fail_second(path, *args, **kwargs):
+            if path == m.APP / 'neural_lm.py':
+                self.assertFalse((m.APP / 'ranker.py').exists())
+                raise PermissionError('simulated cleanup failure')
+            return original_unlink(path, *args, **kwargs)
+
+        with patch.object(Path, 'unlink', fail_second), self.assertRaises(PermissionError):
+            m.update(True, True)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.active, m.ID)
+        self.assertEqual(self.sources, ORIGINAL + [m.ENTRY])
+
+    def test_retirement_preserves_unknown_files_and_links(self):
+        m = self.m
+        self.previous_install('2.1.0')
+        edited = m.APP / 'ranker.py'
+        changed = b'modified ' + edited.name.encode()
+        self.assertEqual(edited.stat().st_size, len(changed))
+        edited.write_bytes(changed)
+        target = self.root / 'local-file'
+        link = m.APP / 'neural_lm.py'
+        link.rename(target)
+        link.symlink_to(target)
+        m.update(True, True)
+        m.update(False, True)
+        self.assertEqual(edited.read_bytes(), changed)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(target.read_bytes(), b'previous neural_lm.py')
+
+    def test_retirement_requires_old_version_ownership(self):
+        m = self.m
+        self.previous_install('1.6.0')
+        path = m.APP / 'discourse_lm.py'
+        path.write_bytes(b'previous discourse_lm.py')
+        m.update(True, True)
+        m.update(True, True)
+        m.update(False, True)
+        self.assertEqual(path.read_bytes(), b'previous discourse_lm.py')
 
     def test_upgrade_from_200(self):
         self.check_upgrade('2.0.0', LOCAL_FILES)
@@ -194,7 +255,7 @@ class InstallTests(unittest.TestCase):
         m = self.m
         for version, names in [('1.1.0', ('language.sqlite',)),
                                ('1.2.0', ('neural.json',)),
-                               ('1.3.0', ('spelling.py', 'spelling.bin')),
+                               ('1.3.0', ('spelling.bin',)),
                                ('1.3.1', ROBUST_FILES + PHRASE_FILES + USAGE_FILES + CONTEXT_FILES),
                                ('1.4.0', PHRASE_FILES + USAGE_FILES + CONTEXT_FILES),
                                ('1.5.0', USAGE_FILES + CONTEXT_FILES),
@@ -202,7 +263,8 @@ class InstallTests(unittest.TestCase):
                                ('1.6.0', DISCOURSE_FILES),
                                ('1.7.0', LOOKUP_FILES),
                                ('1.8.0', CORE_FILES),
-                               ('2.0.0', LOCAL_FILES)]:
+                               ('2.0.0', LOCAL_FILES),
+                               ('2.1.0', NATIVE_FILES)]:
             self.previous_install(version)
             for name in names:
                 foreign = m.APP / name

@@ -2,6 +2,9 @@
 // Syllable-constrained beam search. No input, prefix or score is kept on the model.
 #include "net.hpp"
 #include <memory>
+#if defined(__GLIBC__)
+#include <string.h>
+#endif
 
 using namespace hsmw;
 namespace {
@@ -169,8 +172,12 @@ extern "C" Session* hs_beam_new(){return new(std::nothrow) Session;}
 extern "C" void hs_beam_free(Session* session){
     if(!session)return;
     // Destroy every checkpoint, including stale tails of shorter branches.
+#if defined(__GLIBC__)
+    explicit_bzero(session,sizeof(*session));
+#else
     auto* bytes=reinterpret_cast<volatile unsigned char*>(session);
     for(size_t i=0;i<sizeof(*session);i++)bytes[i]=0;
+#endif
     delete session;
 }
 

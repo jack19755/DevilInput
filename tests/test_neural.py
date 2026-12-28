@@ -4,11 +4,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import lexicon
+from tests.reference import isolated_decoder
 import neural_lm
 
 
@@ -17,7 +17,7 @@ class TestNeural(unittest.TestCase):
     def setUpClass(cls):
         cls.model=lexicon.Dictionary()
         cls.d=lexicon.Decoder(cls.model)
-        assert cls.model.neural
+        assert cls.model.core.features & 2
 
     @classmethod
     def tearDownClass(cls):
@@ -42,7 +42,8 @@ class TestNeural(unittest.TestCase):
             self.assertEqual(self.d.select(index),(before,len(raw)))
 
     def test_aligned_generation(self):
-        nn=self.model.neural
+        nn=neural_lm.NeuralLM()
+        self.addCleanup(nn.close)
         parts='ni ming tian you kong ma'.split()
         self.assertEqual(nn.align('nimingtianyoukongma',' '.join(parts),'你明天有空吗'),parts)
         self.assertIsNone(nn.align("nimingti' an".replace(' ',''),'','你明天有空吗'))
@@ -77,18 +78,12 @@ class TestNeural(unittest.TestCase):
             (p/'forward.nn').write_bytes(b'incomplete')
             with self.assertRaises(ValueError):
                 neural_lm.NeuralLM(p)
-        with patch.object(lexicon,'NeuralLM',side_effect=OSError('missing model')):
-            model=lexicon.Dictionary()
-            d=lexicon.Decoder(model)
-            try:
-                self.assertIsNone(model.neural)
-                d.refresh('nihao')
-                self.assertEqual(d.select(0),('你好',5))
-                d.refresh('nihaimeishuima')
-                self.assertEqual(d.items[0][0],self.leader('nihaimeishuima',neural=False))
-            finally:
-                d.close()
-                model.close()
+        with isolated_decoder('forward.nn') as (model,d):
+            self.assertFalse(model.core.features & 2)
+            d.refresh('nihao')
+            self.assertEqual(d.select(0),('你好',5))
+            d.refresh('nihaimeishuima')
+            self.assertEqual(d.items[0][0],self.leader('nihaimeishuima',neural=False))
 
     def test_train_artifacts(self):
         meta=json.loads((ROOT/'neural.json').read_text())

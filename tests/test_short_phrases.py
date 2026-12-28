@@ -121,6 +121,16 @@ class ShortPhrases(unittest.TestCase):
                 self.assertEqual(self.candidates(raw, left)[:2], [expected, alternative])
                 self.assertEqual(self.decoder.select(1), (alternative, len(raw)))
 
+    def test_preferences_are_independent_of_typo_model(self):
+        for raw,left,first,second in [
+                ('hao','电话','号','好'),("hao'de",'','好的','号的'),
+                ('yixia','请列出','以下','一下'),
+                ("zhengli'yi'xia",'','整理一下','整理以下')]:
+            for mode in (dict(correction=False),dict(robust=False),dict(neural=False)):
+                with self.subTest(raw=raw,left=left,mode=mode):
+                    self.assertEqual(self.candidates(raw,left,**mode)[:2],[first,second])
+                    self.assertEqual(self.decoder.select(1),(second,len(raw)))
+
     def test_lists_and_limits(self):
         for left in ('十二岁', '五十元', '三十分钟', '十公里'):
             with self.subTest(left=left):

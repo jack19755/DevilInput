@@ -8,7 +8,6 @@ gi.require_version('IBus', '1.0')
 from gi.repository import GLib, IBus
 
 from lexicon import Dictionary, Decoder
-from spelling import edit_kind
 
 NAME = 'hunshimowang'
 BUS_NAME = 'org.freedesktop.IBus.HunshiMowang'
@@ -353,10 +352,7 @@ class Magic(IBus.Engine):
         rest = self.raw[used:]
         if not rest:
             source = self.source_prefix + word
-            label = self.decoder.display(word)
-            # Mixed/compound candidates do not identify a single error type.
-            corrected = None if label in self.decoder.multi else self.decoder.corrections.get(label)
-            edit = edit_kind(self.raw,corrected.replace(' ','')) if corrected else None
+            edit = self.decoder.edit(index)
             separate = punctuation in SEPARATORS
             self._commit(self.decoder.display(source) + punctuation,
                          hanzi=source if not punctuation or separate else '',

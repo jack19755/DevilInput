@@ -37,7 +37,7 @@ struct Engine::State {
     unique_ptr<Decoder> decoder;
     Clock::time_point time{};
     bool zh=true,pendingShift=false;
-    string raw;
+    string raw,lastEdit;
     vector<pair<wstring,string>> fixed;
     vector<Choice> candidates;
     size_t caret=0,index=0;
@@ -46,6 +46,7 @@ struct Engine::State {
     void forget() noexcept {
         if(!left.empty())SecureZeroMemory(left.data(),left.size()*sizeof(wchar_t));
         if(decoder)decoder->reset();
+        lastEdit.clear();
         left.clear();
         remembered=0;
     }
@@ -61,7 +62,8 @@ struct Engine::State {
         return s;
     }
     wstring literal() const {return prefix()+wstring(raw.begin(),raw.end());}
-    void finish(wstring& result,wstring text,wchar_t stop=0){
+    void finish(wstring& result,wstring text,wchar_t stop=0,string edit={}){
+        lastEdit=move(edit);
         result=move(text);
         if(any_of(result.begin(),result.end(),[](wchar_t c){return c<0x3400||c>0x9fff;})){
             forget(); // literal, identifier or raw pinyin
@@ -77,6 +79,7 @@ struct Engine::State {
             time=Clock::now();
         }
         if(stop){
+            lastEdit.clear();
             // Normalize boundaries, never prolong the timer for punctuation alone.
             if(!left.empty()&&left.back()!=L'。')left+=L'。';
             result+=stop;
@@ -94,20 +97,22 @@ struct Engine::State {
         ui.hint.clear();
         if(!candidates.empty())ui.hint=candidates[index].hint;
         for(size_t i=index-index%kPage;i<min(index-index%kPage+kPage,candidates.size());i++)
-            ui.page.push_back(candidates[i].text+(candidates[i].hint==L"分段"?L"〔分段〕":L""));
+            ui.page.push_back(candidates[i].text+(candidates[i].segment?L"〔分段〕":L""));
     }
     void refresh(){
         if(raw.empty()){clear();return;}
         if(!decoder)decoder=make_unique<Decoder>(folder);
         decoder->beginComposition();
-        candidates=decoder->lookup(raw,left+prefix());
+        Options opts;
+        opts.editHint=lastEdit;
+        candidates=decoder->lookup(raw,left+prefix(),opts);
         index=0;
         display();
     }
     void choose(size_t pos,wstring& result){
         if(pos>=candidates.size())return;
         const auto& item=candidates[pos];
-        if(item.used>=raw.size())finish(result,prefix()+item.text);
+        if(item.used>=raw.size())finish(result,prefix()+item.text,0,Decoder::edit(raw,item));
         else {
             decoder->reset();
             fixed.emplace_back(item.text,raw.substr(0,item.used));

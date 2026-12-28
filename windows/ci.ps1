@@ -6,10 +6,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Dist = (Resolve-Path -LiteralPath $Dist).Path
-$stem = 'DevilInput-2.1.0-x64'
+$stem = 'DevilInput-2.2.0-x64'
+if (!(Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip"))) {
+    $stem = 'DevilInput-2.1.0-x64'
+}
+$minor = if ($stem -like 'DevilInput-2.2.*') { 2 } else { 1 }
 $current = Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip")
 if (!$current) {
-    if ($PreviousSetup) { throw 'Upgrade verification requires Windows 2.1.0' }
+    if ($PreviousSetup) { throw 'Upgrade verification requires Windows 2.1.0 or newer' }
     $stem = 'DevilInput-2.0.0-win-dev.1-x64'
     if (!(Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip"))) {
         $stem = 'DevilInput-1.7.0-win-dev.1-x64'
@@ -43,7 +47,7 @@ function Invoke-TestExe([string]$Path, [string[]]$Flags = @(), [int]$ExpectedCod
     if ($p.ExitCode -ne $ExpectedCode) { throw "$label returned $($p.ExitCode), expected $ExpectedCode $log" }
 }
 function Test-SharedData([string]$Folder) {
-    # SHA-256 of each runtime resource in the released Ubuntu 2.1.0 model pack.
+    # Ubuntu 2.2.0 uses the same 22 inputs as 2.1.0 and adds desktop.bin.
     $seen = @{}
     foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'models.sha256')) {
         if ($line -cnotmatch '^([0-9a-f]{64})  ([a-zA-Z0-9_-]+[.](?:nn|json|txt|sqlite|bin))$') {
@@ -56,10 +60,11 @@ function Test-SharedData([string]$Folder) {
         if ($actual -ne $seen[$name]) { throw "Ubuntu model mismatch for $name" }
     }
     if ($seen.Count -ne 22) { throw 'Incomplete model manifest' }
-    if ((Get-Item -LiteralPath (Join-Path $Folder 'desktop.bin')).Length -eq 0) {
-        throw 'Empty auxiliary index'
+    $index = (Get-FileHash -LiteralPath (Join-Path $Folder 'desktop.bin') -Algorithm SHA256).Hash
+    if ($index -ne '81a16fb40077acbd3da73ef131c12194952b725e6ecf292bb55169ad9f78cd7d') {
+        throw 'Native statistics index differs from Ubuntu 2.2.0'
     }
-    Write-Host 'PASS  All 22 resources match the Ubuntu 2.1.0 release'
+    Write-Host 'PASS  All 22 shared resources and desktop.bin match Ubuntu 2.2.0'
 }
 function Get-FileSnapshot([string]$Folder) {
     foreach ($file in Get-ChildItem -LiteralPath $Folder -Force -File | Sort-Object Name) {
@@ -84,7 +89,7 @@ try {
         $stage = 'Windows package identity and shared Ubuntu model digests'
         foreach ($path in @($setup, (Join-Path $bin 'DevilInput.dll'), (Join-Path $bin 'DevilInput-Preview.exe'))) {
             $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
-            if ($v.FileMajorPart -ne 2 -or $v.FileMinorPart -ne 1 -or $v.FileBuildPart -ne 0) {
+            if ($v.FileMajorPart -ne 2 -or $v.FileMinorPart -ne $minor -or $v.FileBuildPart -ne 0) {
                 throw "Wrong version for $path"
             }
         }
@@ -119,19 +124,36 @@ try {
     Invoke-TestExe $setup @('--verify','--quiet')
     if ($PreviousSetup) {
         # Never install arbitrary prior payloads on the privileged runner.
-        $stage = 'Upgrade from 1.6.0-win-preview.1 using the original uninstaller'
+        $stage = 'Validate the previous installer'
         $previous = (Resolve-Path -LiteralPath $PreviousSetup).Path
-        if ((Get-FileHash -LiteralPath $previous).Hash -ne '4e774c61febb235b15c62981c1d582b55757206e80399b9f05ae77d7a61877af') {
-            throw 'Unexpected preview installer'
+        switch ((Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash) {
+            'cc0a66558df2bcd6082e9e292a82e4854b2b57328acb185014074f5af6675eca' {
+                if ($minor -ne 2) { throw 'Expected 2.2.0 as the upgrade target' }
+                $oldVersion = '2.1.0'
+                $oldCount = 28
+            }
+            '4e774c61febb235b15c62981c1d582b55757206e80399b9f05ae77d7a61877af' {
+                $oldVersion = '1.6.0-win-preview.1'
+                $oldCount = 12
+            }
+            default { throw 'Unexpected previous installer' }
         }
+        $stage = "Upgrade from $oldVersion using the original uninstaller"
         Invoke-TestExe $previous @('--install','--quiet')
         try {
             $before = @(Get-FileSnapshot $target)
-            if ($before.Count -ne 12) { throw 'Incomplete preview installation' }
+            if ($before.Count -ne $oldCount) { throw 'Incomplete previous installation' }
+            if ($oldVersion -eq '2.1.0') {
+                $old = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $target 'DevilInput.dll'))
+                if ($old.FileMajorPart -ne 2 -or $old.FileMinorPart -ne 1 -or $old.FileBuildPart -ne 0) {
+                    throw 'Unexpected previous DLL version'
+                }
+                Test-SharedData $target
+            }
             # Refuse to overwrite another version, even with --quiet.
             Invoke-TestExe $setup @('--install','--quiet') -ExpectedCode 1
             $after = @(Get-FileSnapshot $target)
-            if (Compare-Object -ReferenceObject $before -DifferenceObject $after) {
+            if (Compare-Object -ReferenceObject $before -DifferenceObject $after -CaseSensitive) {
                 throw 'Refused upgrade modified the old installation'
             }
         } finally {
@@ -139,7 +161,7 @@ try {
         }
         Invoke-TestExe $com @('--removed')
         if (Test-Path -LiteralPath $target) { throw 'Previous version was not removed' }
-        Write-Host 'PASS  Refused in-place overwrite and removed the verified preview'
+        Write-Host "PASS  Protected all $oldCount files and removed $oldVersion with its own installer"
     }
     $stage = 'Installation and registration'
     Invoke-TestExe $setup @('--install','--quiet')

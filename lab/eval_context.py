@@ -31,7 +31,7 @@ def query(d,raw,left,gold,on):
 
 def check(model):
     eval14.verify_model(model)
-    if not model.disambiguator or not model.phrases or not model.phrases.usage:
+    if not model.disambiguator or not model.phrases:
         raise RuntimeError('A fallback prevents comparison')
 
 def score(d,rows,near):
