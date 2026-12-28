@@ -4,6 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lab import stock
 import lexicon
 
 
@@ -11,14 +12,28 @@ class PinyinABI(unittest.TestCase):
     def test_table_abi_and_sort_convention(self):
         for version, abi, sort in [('6', 13, 2), ('7', 15, 30)]:
             header = ['model data version:14', 'binary format version: ' + version]
-            self.assertEqual(lexicon.pinyin_abi(header), (abi, sort))
+            self.assertEqual(stock.pinyin_abi(header), (abi, sort))
 
     def test_unrecognized_table_rejected(self):
         for header in ([], ['model data version:14'], ['binary format version:8']):
             with self.assertRaisesRegex(RuntimeError, 'binary format'):
-                lexicon.pinyin_abi(header)
+                stock.pinyin_abi(header)
 
-    def test_installed_library_with_its_tables(self):
+    def test_stock_adapter_if_installed(self):
+        if not stock.PINYIN_ABI:self.skipTest('No optional stock tables installed')
+        model=stock.Dictionary()
+        try:
+            instance=stock.allocate(model.context)
+            self.assertTrue(instance)
+            try:
+                self.assertEqual(stock.parse(instance,b'nihao'),5)
+                self.assertTrue(stock.guess(instance))
+            finally:
+                stock.release(instance)
+        finally:
+            model.close()
+
+    def test_native_parser_without_enhancements(self):
         model = lexicon.Dictionary()
         try:
             decoder = lexicon.Decoder(model)

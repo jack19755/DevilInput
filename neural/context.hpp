@@ -42,7 +42,8 @@ struct Disambiguator:Net {
         return e;
     }
     void activate(const Evidence& e,Row& h)const{
-        for(int j=0;j<e.n;j++){
+        if(!packed.empty())addPacked(h,packed,e.rows,e.weights,e.n);
+        else for(int j=0;j<e.n;j++){
             const Row& r=input[e.rows[j]];
             for(int k=0;k<H;k++)h.v[k]+=e.weights[j]*r.v[k];
         }

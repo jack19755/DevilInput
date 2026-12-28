@@ -16,10 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import manage
 
-OUT = ROOT / 'build' / 'release'
 VERSION = ET.parse(ROOT / 'ibus/hunshimowang.xml.in').findtext('version')
 PRODUCT = 'DevilInput-' + VERSION
-MODELS = {p for p in manage.FILES if p.endswith(('.bin', '.nn', '.sqlite', '.json'))}
+OUT = ROOT / 'build' / 'release' / PRODUCT
+MODELS = {p for p in manage.FILES if p.endswith(('.bin', '.nn', '.sqlite', '.json', '.txt'))}
 NATIVE = 'hunshi_neural.so'
 
 
@@ -51,7 +51,7 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     subprocess.run(['/usr/bin/python3','-IB','scripts/verify_models.py'],cwd=ROOT,check=True)
     files = set(subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0'))-{''}
-    tracked = {x for x in files if x.startswith(('corpus/','docs/','neural/','lab/','ibus/','tests/'))
+    tracked = {x for x in files if x.startswith(('core/','corpus/','docs/','neural/','lab/','ibus/','tests/'))
                or x in set(manage.FILES) | {'NOTICE.md','language.json','manage.py','setup.sh','scripts/verify_models.py'}}
     if not {'NOTICE.md','setup.sh','scripts/verify_models.py','manage.py','ibus/hunshimowang.xml.in'} <= tracked:
         raise RuntimeError('Stage the release sources in Git before packaging')
@@ -69,13 +69,15 @@ def main():
               weights: archive(weights, PRODUCT+'-models', MODELS | notices)}
     installer=ROOT/'install.sh'
     data=installer.read_text()
+    if args.pin:
+        data=re.sub(r"^version='[0-9]+\.[0-9]+\.[0-9]+'$",f"version='{VERSION}'",data,flags=re.M)
+        data=re.sub(r"^sha256='(?:PENDING|[a-f0-9]{64})'$",f"sha256='{checks[runtime]}'",data,flags=re.M)
     if f"version='{VERSION}'" not in data:
         raise RuntimeError('Bootstrap and IBus XML versions must agree')
-    if args.pin:
-        data=re.sub(r"^sha256='(?:PENDING|[a-f0-9]{64})'$",f"sha256='{checks[runtime]}'",data,flags=re.M)
-        installer.write_text(data)
     if f"sha256='{checks[runtime]}'" not in data:
         raise RuntimeError('Package changed. Review inputs and rerun with --pin.')
+    if args.pin:
+        installer.write_text(data)
     (OUT/'install.sh').write_bytes(installer.read_bytes())
     (OUT/'install.sh').chmod(0o755)
     checks['install.sh']=sha256(installer.read_bytes()).hexdigest()

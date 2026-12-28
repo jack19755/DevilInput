@@ -1,14 +1,28 @@
 # 混世魔王 · 模型与词库来源
 
-本说明适用于 1.6.0 版输入法使用的词库和模型。项目程序及本项目编写的推断库按 GPL-3.0-or-later 发布，许可全文见 [COPYING](COPYING)。[项目发布页](https://github.com/jack19755/DevilInput/releases)提供与各版本对应的源代码。请选取与安装包相同的版本，查看 `neural/`、`lab/` 和 `corpus/` 中的编译、训练与数据处理脚本。
+本说明覆盖 2.1.0 随包发布的全部模型和词库，包括 1.6.0 的基础模型、1.7.0 的跨句模型及 2.0 和 2.1 的静态索引。1.8.0 沿用这些模型与数据，将已有只读统计词库的字频和搭配次数另外编码为 ngram.bin，供本地加速查询。项目程序及本项目编写的推断库按 GPL-3.0-or-later 发布，许可全文见 [COPYING](COPYING)。[项目发布页](https://github.com/jack19755/DevilInput/releases)提供与各版本对应的源代码。请选取与安装包相同的版本，查看 `neural/`、`lab/` 和 `corpus/` 中的编译、训练与数据处理脚本。
 
-发行资源包括处理后的词表、统计结果和模型参数。第三方资料保留各自的版权和许可。下列机构及贡献者没有为本项目背书。系统提供的 IBus、libpinyin、OpenCC 及其系统词库由 Ubuntu 软件包单独提供。
+发行资源包括处理后的词表、统计结果和模型参数。第三方资料保留各自的版权和许可。下列机构及贡献者没有为本项目背书。IBus 和 OpenCC 由 Ubuntu 软件包提供。2.1 的静态资源按下列来源离线转换。
+
+## 2.1 新增资源
+
+- `lattice.bin` 由 `lab/build_lattice.py` 读取下节所列 libpinyin-data 2.8.1 的公开字词、读音及二元统计，并加入 ibus-libpinyin 流行语，构建读音树、转移索引及词频表。沿用下节的版权与 GPL-3.0-or-later 许可。运行时无需上游库。
+- `english.txt` 由 `lab/build_english.py` 从系统 ibus-libpinyin 1.15.7 的公开英文词表中抽取长度至少三位的纯小写单词。Copyright 2012 Peng Huang、BYVoid，2012–2023 Peng Wu，GPL-3.0-or-later，见 COPYING。
+- `characters.json` 由 `lab/build_characters.py` 将原字音表与 ibus-table 1.17.4-2 的 `data/pinyin_table.txt.bz2` 合并、去声调、去重并排序。原表 Copyright © 2008–2009 Yu Yuwei <acevery@gmail.com>，LGPL-2.1-or-later。见[许可全文](corpus/characters/LICENSE-LGPL-2.1.txt)。字音表中雾凇拼音部分沿用下文列明的许可。
+
+## 2.0 新增词表
+
+2026-12-28，项目用 `core/lexbuild.py` 将下列雾凇拼音字词表、读音、项目词频和常用回复合并、去重、转为支持全拼及首字母检索的 `dictionary.bin`。Ubuntu 版本另用 `lab/build_lexical.py` 生成兼容词序表 `lexical.bin`。该表来自项目静态读音词表和本机未经个性化的 libpinyin-data 2.8.1 与 ibus-libpinyin 流行语。上游 [libpinyin](https://github.com/libpinyin/libpinyin/tree/2.8.1) 版权归 Peng Wu（2006–2023）和 James Su（2002、2003、2006）及其他贡献者所有，采用 GPL-3.0-or-later，见 COPYING。兼容表不含用户配置或输入记录。两个平台的公共源码位于 core/。
 
 ## 字音与词频
 
 - 感谢 iDvel 和雾凇拼音贡献者。项目使用 [rime-ice 固定版本](https://github.com/iDvel/rime-ice/tree/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9/cn_dicts)的 [8105 字表](https://github.com/iDvel/rime-ice/blob/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9/cn_dicts/8105.dict.yaml)和[基础词表](https://github.com/iDvel/rime-ice/blob/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9/cn_dicts/base.dict.yaml)。[上游许可为 GPL v3](https://github.com/iDvel/rime-ice/blob/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9/LICENSE)。本项目于 2026 年 12 月 26 日按词组标注读音、构建 `syllables.json`，于 12 月 27 日对二至四字词去重、合并多音词权重、量化和编码，生成 `phrase_prior.bin`。日期按 UTC 记录。转换方法见同版本源码的 `lab/prepare13.py` 和 `lab/phrase_prior.py`。
 - 本项目整理的[网络用语](corpus/web/SOURCES.md)参考了 Peng Huang、BYVoid、Peng Wu 等贡献者维护的 [ibus-libpinyin 1.15.7 流行词表](https://github.com/libpinyin/ibus-libpinyin/blob/1.15.7/data/network.txt)，按 GPL-3.0-or-later 保留来源。项目另行编写了[生活短句](corpus/life/SOURCES.md)、技术词条和主题线索。
 - 清华大学 THUNLP 的 [THUOCL_IT](https://github.com/thunlp/THUOCL/blob/a30ce79d895d01ab5132a5c74c29703ff7efb4cc/data/THUOCL_IT.txt)用于筛选技术词并提供文档频次参考。Copyright (c) 2018 THUNLP，[MIT 许可](corpus/tech/LICENSE-THUOCL.txt)。
+
+## 1.7 跨句模型
+
+`discourse.nn` 复用下列公开训练来源的离线分区，涵盖 LCCC-base、COIG、MOSS、HundredCV-Chat、CrossWOZ、OASST1、Tatoeba 及技术文档。项目保留记录内部的分句关系，经转简、过滤、去重、掩码预测、词义分类和量化生成权重。另编写 305 条双句提示用于同音消歧。训练不使用用户输入。源码中的 `corpus/local/discourse_train.tsv` 和 `lab/discourse_holdout.tsv` 分开用于训练和评测。
 
 ## 统计与神经网络训练
 

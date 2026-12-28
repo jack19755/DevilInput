@@ -9,8 +9,9 @@ else
     # Do not require AVX2 or a particular vendor's CPU at runtime.
     tmp=$(mktemp ./build/nn/loader.XXXXXXXX)
     trap 'rm -- "$tmp" 2>/dev/null || true' EXIT
-    g++ "${opts[@]}" -fno-math-errno -fno-signed-zeros -fno-trapping-math -fassociative-math \
-        -fPIC -shared -Wl,-z,relro,-z,now neural/decode.cc neural/spelling.cc neural/noisy.cc neural/context.cc -o "$tmp"
+    /usr/bin/python3 -IB core/topicbuild.py build/nn/topic.inc
+    g++ "${opts[@]}" -Ibuild/nn -fno-math-errno -fno-signed-zeros -fno-trapping-math -fassociative-math \
+        -fPIC -shared -Wl,-z,relro,-z,now neural/decode.cc neural/spelling.cc neural/noisy.cc neural/context.cc neural/discourse.cc neural/ngram.cc core/decoder.cpp core/ubuntu.cc -o "$tmp"
     chmod 755 "$tmp"
     mv "$tmp" hunshi_neural.so
 fi

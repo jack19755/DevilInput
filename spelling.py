@@ -17,7 +17,7 @@ COMMON=('你好','好的','谢谢','再见','明天','今天','知道','收到',
 
 
 class Speller:
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, *, core=None):
         data=(root/'syllables.json').read_bytes()
         self.sounds=['']+[item[0] for item in json.loads(data)]
         self.lib=C.CDLL(os.fspath(root/'hunshi_neural.so'))
@@ -27,14 +27,21 @@ class Speller:
         self.lib.spell_close.restype=None
         self.lib.spell_suggest.argtypes=[C.c_void_p,C.c_char_p,C.c_int,C.POINTER(C.c_float),C.POINTER(T)]
         self.lib.spell_suggest.restype=C.c_int
-        self.handle=self.lib.spell_open(os.fsencode(root/'spelling.bin'),sha256(data).digest())
+        # The shared decoder has already verified the same syllable digest.
+        self._owner=core
+        self._handle=(core.lib.devil_speller(core.handle) if core else
+                      self.lib.spell_open(os.fsencode(root/'spelling.bin'),sha256(data).digest()))
         if not self.handle:
             raise ValueError('Cannot load the spelling model')
 
+    @property
+    def handle(self):
+        return self._handle if not self._owner or self._owner.handle else None
+
     def close(self):
-        if self.handle:
-            self.lib.spell_close(self.handle)
-            self.handle=None
+        if self._handle and not self._owner:
+            self.lib.spell_close(self._handle)
+        self._handle=self._owner=None
 
     def paths(self, raw):
         scores=(C.c_float*MAX_SPELLINGS)()
@@ -52,7 +59,7 @@ ACTIONS=('整理','梳理','检查','确认','处理','了解','看','看下','�
          '说','找','试','改','查','调整','分析','解释','准备','核对','测试','优化','帮忙','研究',
          '总结','讨论','联系','更新','分享','修改','考虑','咨询','说说','帮我')
 UNITS=('岁','分钟','小时','公里','厘米','元','万元','米','公斤','千克','个月','天','人','个','次','级')
-LIST=re.compile(r'一下(?=[几零一二两三四五六七八九十]{1,4}[个项条点份种件类])')
+LIST=re.compile(r'一下(?=(?:[几零一二两三四五六七八九十]{1,4}[个项条点份种件类]|内容|事项|条款|各项))')
 
 
 def edit_kind(raw,corrected):

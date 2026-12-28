@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # DevilInput release bootstrap, also distributed as a separate Release asset.
 set -euo pipefail
-version='1.6.0'
-sha256='d8ae0398fb7f18631c07095cc539a8c2b51a62cadffe59ca979a2321f9d353a9'
+version='2.1.0'
+sha256='c03719ca9d89bf31838eff9806812cb24aecdf546e7d7af69ad195dceda4eedd'
 file="DevilInput-${version}-ubuntu.tar.gz"
 url="https://github.com/jack19755/DevilInput/releases/download/v${version}/${file}"
 archive=

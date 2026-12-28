@@ -18,6 +18,39 @@ constexpr int H = 64, MAXLEN = 32, MAXGROUP = 512, MAXVOCAB = 16384;
 constexpr uint32_t MAGIC=0x13314e48;
 using Token = uint16_t;
 struct alignas(32) Row {float v[H]{};};
+// Input embeddings on disk are already quantized. Only inference readers
+// keep this format. Output rows stay expanded for the dense softmax loop.
+enum class InputStorage { Float, Packed };
+struct PackedRow {
+    float scale;
+    int8_t q[H];
+};
+static_assert(sizeof(PackedRow)==sizeof(float)+H);
+// Round scale*q to float first, just as when expanding all rows at load time.
+// Folding weight into scale changes some scores under -fassociative-math.
+#if defined(__GNUC__) && !defined(__clang__) && defined(__ASSOCIATIVE_MATH__)
+__attribute__((optimize("no-associative-math")))
+#endif
+inline void addPacked(Row& h,const std::vector<PackedRow>& packed,
+                      const int* rows,const float* weights,int n){
+    for(int j=0;j<n;j++){
+        const auto& p=packed[rows[j]];
+        for(int k=0;k<H;k++)h.v[k]+=weights[j]*(p.scale*p.q[k]);
+    }
+}
+template<class Read,class Validate>
+inline void readWeights(Read& read,std::vector<PackedRow>& packed,
+                        std::vector<Row>& input,std::vector<Row>& output,Validate validate){
+    for(auto& row:packed){
+        read(row);validate(row.scale);
+    }
+    for(auto* layer:{&input,&output}){
+        for(auto& row:*layer){
+            PackedRow p;read(p);validate(p.scale);
+            for(int i=0;i<H;i++)row.v[i]=p.scale*p.q[i];
+        }
+    }
+}
 struct Features {
     int rows[9];
 };
@@ -25,9 +58,10 @@ struct Net {
     int groups=0, vocab=0;
     std::vector<int> start,group;
     std::vector<Row> input,output;
+    std::vector<PackedRow> packed;
     std::vector<float> bias;
 
-    void create(const std::vector<int>& sizes, int extra=0) {
+    void create(const std::vector<int>& sizes, int extra=0,InputStorage storage=InputStorage::Float) {
         if (sizes.empty() || sizes.size()>1024) throw std::runtime_error("Invalid syllable count");
         groups=sizes.size()+1;
         start={0,1};
@@ -39,7 +73,9 @@ struct Net {
             start.push_back(int(group.size()));
         }
         vocab=int(group.size());
-        input.resize(4*vocab+4*groups+extra);
+        const int nin=4*vocab+4*groups+extra;
+        input.resize(storage==InputStorage::Packed?0:nin);
+        packed.resize(storage==InputStorage::Packed?nin:0);
         output.resize(vocab);
         bias.resize(vocab);
     }
@@ -52,9 +88,11 @@ struct Net {
                  off+py[0],off+groups+py[1],off+groups*2+py[2],off+groups*3+py[3],
                  3*vocab+prev[-4],3*vocab+prev[-5]}};
     }
-    static inline float scale(int j){return j<7 ? 1.f : .45f;}
+    static constexpr float weights[9]={1,1,1,1,1,1,1,.45f,.45f};
+    static constexpr float scale(int j){return weights[j];}
     void hidden(const Features& f, Row& h) const {
-        for(int j=0;j<9;j++){
+        if(!packed.empty())addPacked(h,packed,f.rows,weights,9);
+        else for(int j=0;j<9;j++){
             const Row& r=input[f.rows[j]];
             float k=scale(j);
             for(int a=0;a<H;a++) h.v[a]+=r.v[a]*k;
@@ -78,6 +116,7 @@ struct Net {
     }
     // Symmetric per-row int8 quantization; retain a float scale for each row.
     void save(const std::string& path, uint32_t format=MAGIC) const {
+        if(!packed.empty())throw std::logic_error("Cannot save inference model");
         std::ofstream out(path,std::ios::binary|std::ios::trunc);
         auto write=[&](const auto &v){out.write(reinterpret_cast<const char*>(&v),sizeof(v));};
         write(format);write(H);write(groups);
@@ -97,7 +136,7 @@ struct Net {
         out.close();
         if(!out) throw std::runtime_error("Model write failed");
     }
-    void load(const std::string& path, int extra=0, uint32_t format=MAGIC){
+    void load(const std::string& path, int extra=0, uint32_t format=MAGIC,InputStorage storage=InputStorage::Float){
         std::ifstream in(std::filesystem::u8path(path),std::ios::binary);
         auto read=[&](auto &v){
             if(!in.read(reinterpret_cast<char*>(&v),sizeof(v)))
@@ -108,15 +147,10 @@ struct Net {
         if(magic!=format || width!=H || n<=1 || n>1025) throw std::runtime_error("Bad model header");
         std::vector<int> sizes(n-1);
         for(int& k:sizes) read(k);
-        create(sizes,extra);
-        for(auto *layer:{&input,&output}){
-            for(auto& r:*layer){
-                float s;int8_t q[H];
-                read(s);read(q);
-                if(!(s>=0 && s<100.f)) throw std::runtime_error("Bad model scale");
-                for(int k=0;k<H;k++) r.v[k]=s*q[k];
-            }
-        }
+        create(sizes,extra,storage);
+        readWeights(read,packed,input,output,[](float s){
+            if(!(s>=0 && s<100.f))throw std::runtime_error("Bad model scale");
+        });
         for(float& b:bias){ read(b); if(!(b>=-100 && b<=100)) throw std::runtime_error("Bad bias"); }
         if(in.peek()!=EOF) throw std::runtime_error("Extra model data");
     }

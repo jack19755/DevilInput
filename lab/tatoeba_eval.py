@@ -16,7 +16,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import lexicon as lp
+from lab import stock as lp
 
 URL = 'https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences.tsv.bz2'
 # Last-Modified: Sat, 26 Dec 2026 06:39:01 GMT. The public endpoint rotates.

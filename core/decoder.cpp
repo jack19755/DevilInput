@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Windows host needs no Python, system pinyin service or on-disk history.
+// Shared desktop pinyin core. All query state belongs to the caller.
 #include "decoder.hpp"
 #include "../neural/speller.hpp"
+#include "../neural/discourse.hpp"
 #include <algorithm>
 #include <filesystem>
+#include <initializer_list>
+#include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <stdexcept>
 #include <utility>
 #include <cstring>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "blob.hpp"
 using T=uint16_t;
 extern "C" {
 void* hs_open(const char*,const char*,int,const T*);
 void hs_close(void*);
 int hs_decode(const void*,const T*,int,const T*,int,const T*,int,T*,float*);
+int hs_decode_ex(const void*,const T*,int,const T*,int,const T*,int,T*,float*,void*,int);
 void* context_open(const char*,int,const T*);
 void context_close(void*);
 int context_search(const void*,const T*,const T*,int,const T*,int,int,T*,float*);
@@ -30,34 +33,6 @@ using namespace std;
 using Tokens=vector<T>;
 namespace fs=std::filesystem;
 namespace {
-struct Blob {
-#ifdef _WIN32
-    HANDLE file=INVALID_HANDLE_VALUE,section=nullptr;
-    const unsigned char* data=nullptr;
-    size_t size=0;
-    ~Blob(){if(data)UnmapViewOfFile(data);if(section)CloseHandle(section);if(file!=INVALID_HANDLE_VALUE)CloseHandle(file);}
-    void open(const fs::path& path){
-        file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
-        LARGE_INTEGER n{};
-        if(file==INVALID_HANDLE_VALUE||!GetFileSizeEx(file,&n)||n.QuadPart<64||n.QuadPart>100000000)
-            throw runtime_error("Cannot open dictionary.bin");
-        size=n.QuadPart;
-        section=CreateFileMappingW(file,nullptr,PAGE_READONLY,0,0,nullptr);
-        if(section)data=static_cast<const unsigned char*>(MapViewOfFile(section,FILE_MAP_READ,0,0,0));
-        if(!data)throw runtime_error("Cannot map dictionary");
-    }
-#else
-    vector<unsigned char> bytes;
-    size_t size=0; const unsigned char* data=nullptr;
-    void open(const fs::path& path){
-        ifstream in(path,ios::binary|ios::ate);
-        if(!in||in.tellg()<64||in.tellg()>100000000)throw runtime_error("Missing dictionary");
-        size=in.tellg();bytes.resize(size);in.seekg(0);
-        if(!in.read(reinterpret_cast<char*>(bytes.data()),size))throw runtime_error("Short dictionary");
-        data=bytes.data();
-    }
-#endif
-};
 struct Entry {uint32_t offset;uint16_t score;uint8_t length,reserved;};
 static_assert(sizeof(Entry)==8);
 struct Match {Tokens tokens;int score;};
@@ -68,6 +43,50 @@ bool ends(const wstring& s,wstring_view suffix){
 }
 bool contains(const wstring& s, const wchar_t* word){return s.find(word)!=wstring::npos;}
 wstring wide(const string& s){return wstring(s.begin(),s.end());}
+// Only compiled, pronunciation-verified groups can change the first candidate.
+// Completed clauses are separated from the direct neighbours used by the LM.
+struct TopicWord {wstring_view word; initializer_list<wstring_view> cues;};
+struct TopicGroup {initializer_list<string_view> sounds; initializer_list<TopicWord> members;};
+const TopicGroup topics[]={
+#include "topic.inc"
+};
+wstring_view chooseTopic(const TopicGroup& group,wstring_view original,wstring_view local,
+                         wstring_view suffix,wstring_view history){
+    if(none_of(group.members.begin(),group.members.end(),
+               [&](auto& item){return item.word==original;}))return original;
+    if((original==L"邮箱"||original==L"油箱")&&suffix.substr(0,2)==L"地址")return L"邮箱";
+    auto match=[&](wstring_view before,wstring_view after,bool sameClause){
+        wstring_view choice;
+        for(const auto& item:group.members){
+            bool found=false;
+            for(auto cue:item.cues){
+                // “重大” is a modifier immediately before “事件”, not a topic.
+                if(!sameClause && cue==L"重大")continue;
+                if(before.find(cue)!=wstring_view::npos||after.find(cue)!=wstring_view::npos){
+                    found=true;
+                    break;
+                }
+            }
+            if(!found)continue;
+            if(!choice.empty())return original; // conflicting evidence in one clause
+            choice=item.word;
+        }
+        return choice;
+    };
+    auto choice=match(local,suffix,true);
+    if(!choice.empty())return choice;
+    // Newer clauses take precedence. Never make a cue from characters across a stop.
+    while(!history.empty()){
+        auto split=history.rfind(L'。');
+        choice=match(history.substr(split==wstring_view::npos?0:split+1),{},false);
+        if(!choice.empty())return choice;
+        if(split==wstring_view::npos)break;
+        history=history.substr(0,split);
+    }
+    // Empty means "no lexical evidence". A tie or a word outside this
+    // verified homophone group explicitly retained the original above.
+    return {};
+}
 struct Resources {
     fs::path dir;
     Blob dict;
@@ -83,9 +102,63 @@ struct Resources {
     unique_ptr<void,decltype(&hs_close)> pair{nullptr,&hs_close};
     unique_ptr<void,decltype(&context_close)> masked{nullptr,&context_close};
     unique_ptr<void,decltype(&noisy_close)> noisy{nullptr,&noisy_close};
+    unique_ptr<discourse::Network> discourseNet;
+    bool triedDiscourse=false;
+    // Class names are the only persistent metadata. No input, feature vector
+    // or prediction lives beyond the current lookup.
+    map<wstring,size_t,less<>> discourseIds;
+    vector<float> predictDiscourse(wstring_view earlier) noexcept {
+        try{
+            if(!triedDiscourse){
+                triedDiscourse=true;
+                auto network=make_unique<discourse::Network>();
+                network->load(name("discourse.nn"));
+                for(size_t i=1;i<network->words.size();++i){
+                    const auto& label=network->words[i];
+                    if(!discourseIds.emplace(wstring(label.begin(),label.end()),i).second)
+                        return {};
+                }
+                for(const auto& group:topics)
+                    for(const auto& item:group.members)
+                        if(!discourseIds.count(item.word))return {};
+                discourseNet=move(network);
+            }
+            if(!discourseNet)return {};
+            // wchar_t and char16_t are distinct types even on Windows.
+            auto scores=discourseNet->predict(u16string(earlier.begin(),earlier.end()));
+            if(scores.size()!=discourseIds.size()+1 ||
+               !all_of(scores.begin(),scores.end(),[](float x){return isfinite(x);}))return {};
+            return scores;
+        }catch(const exception&){
+            // Missing or damaged optional weights must not disable the IME.
+            return {};
+        }
+    }
+    wstring_view predictedWord(const TopicGroup& group,const vector<float>& scores) const{
+        if(scores.empty())return {};
+        size_t top=0;
+        float second=-numeric_limits<float>::infinity();
+        wstring_view word;
+        for(const auto& item:group.members){
+            auto it=discourseIds.find(item.word);
+            if(it==discourseIds.end())return {};
+            auto i=it->second;
+            if(!top || scores[i]>scores[top]){
+                if(top)second=scores[top];
+                top=i;
+                word=item.word;
+            }else second=max(second,scores[i]);
+        }
+        // Reject weak, tied, or off-topic predictions. A high score alone
+        // cannot introduce a new reading or change a different syllable.
+        // The global maximum includes the abstention class (index 0).
+        if(!top || scores[top]<2.6f || scores[top]-second<2.4f ||
+           scores[top]<*max_element(scores.begin(),scores.end())-3.f)return {};
+        return word;
+    }
     string name(const string& file)const{return (dir/file).u8string();}
-    void load(const wstring& folder){
-        dir=fs::path(folder);dict.open(dir/"dictionary.bin");
+    void load(const fs::path& folder){
+        dir=folder;dict.open(dir/"dictionary.bin");
         const auto* buf=dict.data;
         auto bad=[](){throw runtime_error("Invalid dictionary.bin");};
         if(memcmp(buf,"DEVILPY1",8))bad();
@@ -171,7 +244,7 @@ struct Resources {
 
 struct Model {
     Resources r;
-    explicit Model(const wstring& dir){r.load(dir);}
+    explicit Model(const fs::path& dir){r.load(dir);}
     array<T,10> previous(const wstring& prefix)const{
         array<T,10> left{};
         for(size_t i=0;i<min<size_t>(10,prefix.size());++i){
@@ -182,11 +255,12 @@ struct Model {
     }
     // Score lexical and neural hypotheses jointly. All seeds are checked
     // against the same uninterrupted reading before entering either network.
-    vector<Pick> sentence(const Tokens& p,const wstring& prefix,const vector<Match>& exact){
+    vector<Pick> sentence(const Tokens& p,const wstring& prefix,const vector<Match>& exact,
+                          const Networks* nets=nullptr){
         vector<Pick> result;
         int n=int(p.size());
         if(n<2||n>32)return result;
-        r.language();
+        if(!nets)r.language();
         auto left=previous(prefix);
         T seeds[5*32]{},out[19*32]{};
         int k=0;
@@ -196,20 +270,30 @@ struct Model {
             if(++k==5)break;
         }
         float logits[38]{};
-        int count=hs_decode(r.pair.get(),left.data()+5,n,p.data(),k,seeds,19,out,logits);
+        int count=hs_decode_ex(nets?nets->pair:r.pair.get(),left.data()+5,n,p.data(),k,seeds,19,
+                               out,logits,nets?nets->beam:nullptr,0);
         if(count<1||count>19)throw runtime_error("Sentence decode failed");
         vector<pair<float,Tokens>> full;
         for(int i=0;i<count;i++)
             full.push_back({.5f*(logits[2*i]+logits[2*i+1]),Tokens(out+i*n,out+(i+1)*n)});
         stable_sort(full.begin(),full.end(),[](const auto& a,const auto& b){return a.first>b.first;});
+        // For a host with a compatibility backend, abstain before changing
+        // the candidate list if the best path is uncertain or closely tied.
+        if(nets && (count<2 || full[0].first < -.04f*n ||
+                    full[0].first-full[1].first<2.2f))return {};
         for(const auto& h:full)result.push_back({r.text(h.second),h.first});
         if(n>=4){
             T source[6*32]{},alt[16*32]{};
             int nSeeds=min<int>(6,count);
             for(int i=0;i<nSeeds;i++)copy_n(full[i].second.begin(),n,source+i*n);
             float scores[32]{};
-            int nr=context_search(r.masked.get(),left.data(),p.data(),n,source,nSeeds,16,alt,scores);
+            int nr=context_search(nets?nets->masked:r.masked.get(),left.data(),p.data(),n,source,nSeeds,16,alt,scores);
             if(nr<1||nr>16)throw runtime_error("Context decode failed");
+            if(nets){
+                int best=0;
+                for(int i=1;i<nr;i++)if(scores[2*i]>scores[2*best])best=i;
+                if(!equal(alt+best*n,alt+(best+1)*n,full.front().second.begin()))return {};
+            }
             vector<Pick> ranked;
             for(int i=0;i<nr;i++){
                 const T* w=alt+i*n;
@@ -222,9 +306,44 @@ struct Model {
                 ranked.push_back({r.text(Tokens(w,w+n)),value});
             }
             stable_sort(ranked.begin(),ranked.end(),[](const Pick& a,const Pick& b){return a.value>b.value;});
-            result.insert(result.begin(),ranked.begin(),ranked.begin()+min<size_t>(2,ranked.size()));
+            if(!nets)result.insert(result.begin(),ranked.begin(),ranked.begin()+min<size_t>(2,ranked.size()));
         }
         return result;
+    }
+    // A high-probability head does not by itself protect the alternatives on
+    // the first page. Defer readings with known competing senses, or a
+    // separable/unstressed particle, to the wider compatibility search.
+    bool ambiguous(const Tokens& py)const{
+        const string& end=r.sounds[py.back()];
+        if(end.back()=='a'||end=="ne"||end=="le"||end=="de"||end=="me"||
+                end=="o"||end=="en"||end=="ei")return true;
+        for(const auto& group:topics){
+            if(search(py.begin(),py.end(),group.sounds.begin(),group.sounds.end(),
+                [&](T token,string_view sound){return r.sounds[token]==sound;})!=py.end())return true;
+        }
+        return false;
+    }
+    Page consensus(const string& raw,const wstring& left,const Networks& nets){
+        if(raw.size()<9||raw.size()>channel::LETTERS || !nets.pair || !nets.masked ||
+           raw.find_first_not_of("abcdefghijklmnopqrstuvwxyz")!=raw.npos)return {};
+        auto split=r.spelling->parse(raw);
+        if(split.count<5)return {};
+        Tokens py(split.ids.begin(),split.ids.begin()+split.count);
+        if(r.code(py)!=raw||ambiguous(py))return {};
+        auto best=sentence(py,left,{},&nets);
+        if(best.empty())return {};
+        Page page;
+        page.spelling=r.code(py,true);
+        const auto add=[&](const wstring& text,size_t used,bool full){
+            for(auto& c:page.choices)if(c.text==text)return;
+            page.choices.push_back({text,used,{},full});
+        };
+        for(size_t i=0;i<min<size_t>(5,best.size());++i)add(best[i].text,raw.size(),true);
+        // Independent of the priority overlay. Keep the option to select
+        // just the leading word, and never consume an untyped final letter.
+        string ignored;
+        for(const auto& c:lookup(raw,L"",{},&ignored))add(c.text,c.used,false);
+        return page;
     }
     vector<pair<wstring,wstring>> corrections(const string& raw,const wstring& prefix){
         r.repair();
@@ -258,7 +377,37 @@ struct Model {
         }
         return top;
     }
-    wstring adjust(const Tokens& py,wstring text,const wstring& left){
+    // Keep high-confidence compounds such as 邮箱地址 and 数据库服务器.
+    // Only probe adjacent words in the current clause. Prior clauses never
+    // participate in this lookup.
+    bool inCompound(const Tokens& py,wstring_view text,size_t start,size_t width,wstring_view left){
+        if(width>=4)return false;
+        for(size_t a=0;a<=min(left.size()+start,4-width);++a){
+            for(size_t b=0;b<=min(py.size()-start-width,4-width-a);++b){
+                if(!a&&!b)continue;
+                size_t extra=a>start?a-start:0;
+                wstring fragment(left.substr(left.size()-extra));
+                Tokens reading;
+                for(wchar_t ch:fragment){
+                    auto c=uint32_t(ch);
+                    auto id=c<r.history.size()?r.history[c]:0;
+                    if(!id||id==0xffff)break;
+                    reading.push_back(r.group[id]);
+                }
+                if(reading.size()!=extra)continue;
+                size_t begin=start+extra-a,end=start+width+b;
+                fragment+=text.substr(begin,end-begin);
+                reading.insert(reading.end(),py.begin()+begin,py.begin()+end);
+                for(const auto& entry:r.words(r.code(reading),false,8)){
+                    if(entry.score<1450)break;
+                    if(r.text(entry.tokens)==fragment&&r.reading(entry.tokens)==reading)return true;
+                }
+            }
+        }
+        return false;
+    }
+    wstring adjust(const Tokens& py,wstring text,const wstring& left,wstring_view history,
+                   optional<vector<float>>& discourseScores){
         if(text.size()!=py.size())return text;
         // Only modify verified homophones inside this composition.
         for(size_t j=0;j<py.size();j++){
@@ -271,6 +420,23 @@ struct Model {
                     if(after.rfind(next,0)==0)text[j]=L'再';
             }
             if(j+1>=py.size())continue;
+            if(!history.empty()){
+                for(const auto& group:topics){
+                    size_t n=group.sounds.size();
+                    if(j+n>py.size() || !equal(group.sounds.begin(),group.sounds.end(),py.begin()+j,
+                            [&](string_view sound,T token){return sound==r.sounds[token];}))continue;
+                    auto original=wstring_view(text).substr(j,n);
+                    auto choice=chooseTopic(group,original,before,wstring_view(text).substr(j+n),history);
+                    // Ask the network only when the rule table abstains.
+                    if(choice.empty()&&count_if(history.begin(),history.end(),discourse::han)>=3){
+                        if(!discourseScores)discourseScores=r.predictDiscourse(history);
+                        choice=r.predictedWord(group,*discourseScores);
+                    }
+                    if(!choice.empty()&&choice!=original&&!inCompound(py,text,j,n,left))
+                        text.replace(j,n,choice);
+                    break;
+                }
+            }
             string p=s+" "+r.sounds[py[j+1]];
             auto suffix=text.substr(j+2);
             if(p=="yong yu" && (suffix.empty()||suffix.rfind(L"的",0)==0||suffix.rfind(L"是",0)==0)){
@@ -285,6 +451,7 @@ struct Model {
                 (suffix.size()==1 || suffix.substr(1,1)==L"了"))text.replace(j,3,L"打错字");
             if(p=="shu ru" && j+2<py.size()&&r.sounds[py[j+2]]=="fa"&&suffix.size()==1)
                 text.replace(j,3,L"输入法");
+            if(!history.empty())continue;
             if(p=="deng lu"){
                 if(contains(before,L"台风")||contains(before,L"沿海"))text.replace(j,2,L"登陆");
                 else if(contains(before,L"用户")||contains(before,L"密码")||contains(before,L"账号"))text.replace(j,2,L"登录");
@@ -300,8 +467,9 @@ struct Model {
         }
         return text;
     }
-    vector<Choice> lookup(const string& raw,const wstring& left){
+    vector<Choice> lookup(const string& raw,const wstring& left,wstring_view history,string* spelling=nullptr){
         vector<Choice> out;
+        optional<vector<float>> discourseScores;
         if(raw.empty()||raw.size()>96||raw.find_first_not_of("abcdefghijklmnopqrstuvwxyz'")!=string::npos)return out;
         string code; vector<size_t> cuts;
         for(char c:raw)if(c=='\'')cuts.push_back(code.size());else code+=c;
@@ -373,13 +541,14 @@ struct Model {
             auto best=r.reading(exact.front().tokens);
             if(parts.empty()||exact.front().score>=1600||best.size()==1)parts=best;
             if(best.size()==1 || exact.front().score>=1600)
-                add(adjust(best,r.text(exact.front().tokens),left));
+                add(adjust(best,r.text(exact.front().tokens),left,history,discourseScores));
         }
+        if(spelling) *spelling=parts.empty()?raw:r.code(parts,true);
         if(!parts.empty()){
-            if(parts.size()>1&&parts.size()<=32){
+            if(!spelling&&parts.size()>1&&parts.size()<=32){
                 auto list=sentence(parts,left,exact);
                 if(!list.empty()){
-                    add(adjust(parts,list[0].text,left));
+                    add(adjust(parts,list[0].text,left,history,discourseScores));
                     add(list[0].text);
                 }
                 for(size_t i=0;i<min<size_t>(3,exact.size());i++)add(r.text(exact[i].tokens));
@@ -389,7 +558,7 @@ struct Model {
         }else{
             if(!initials.empty()&&(initials[0].score>=3000||code.find_first_of("aeiouv")==string::npos))
                 add(r.text(initials.front().tokens));
-            if(cuts.empty()&&raw.size()>=4&&raw.size()<=64&&raw.find_first_of("aeiouv")!=string::npos){
+            if(!spelling&&cuts.empty()&&raw.size()>=4&&raw.size()<=64&&raw.find_first_of("aeiouv")!=string::npos){
                 auto guesses=corrections(raw,left);
                 for(auto& p:guesses)add(p.first,raw.size(),p.second);
             }
@@ -419,9 +588,31 @@ struct Model {
         return out;
     }
 };
-Decoder::Decoder(const wstring& dir):model(make_shared<Model>(dir)){}
-vector<Choice> Decoder::lookup(const string& code,const wstring& prefix)const{
-    return model->lookup(code,prefix.substr(prefix.size()>32?prefix.size()-32:0));
+Decoder::Decoder(const wstring& dir):model(make_shared<Model>(fs::path(dir))){}
+Decoder::Decoder(const string& dir):model(make_shared<Model>(fs::u8path(dir))){}
+const void* Decoder::speller() const noexcept{return model->r.spelling.get();}
+Page Decoder::seeds(const string& code)const{
+    Page page;
+    page.choices=model->lookup(code,L"",{},&page.spelling);
+    return page;
 }
-void Decoder::verify()const{model->r.language();model->r.repair();}
+Page Decoder::consensus(const string& raw,const wstring& prefix,const Networks& nets)const{
+    return model->consensus(raw,prefix,nets);
+}
+vector<Choice> Decoder::lookup(const string& code,const wstring& prefix)const{
+    // Each separator is only a boundary marker, not part of the 32 Hanzi budget.
+    wstring_view recent(prefix);
+    size_t count=0;
+    for(size_t i=recent.size();i>0;--i){
+        if(recent[i-1]!=L'。'&&++count>32){recent.remove_prefix(i);break;}
+    }
+    auto split=recent.rfind(L'。');
+    if(split==wstring_view::npos)return model->lookup(code,wstring(recent),{});
+    return model->lookup(code,wstring(recent.substr(split+1)),recent.substr(0,split));
+}
+bool Decoder::verify()const{
+    model->r.language();
+    model->r.repair();
+    return !model->r.predictDiscourse(L"之前的话。现在继续").empty();
+}
 } // namespace devil

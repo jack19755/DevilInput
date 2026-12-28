@@ -37,7 +37,13 @@ FILES_14 = STAT_FILES + NEURAL_FILES + SPELLING_FILES + ROBUST_FILES
 FILES_150 = FILES_14 + PHRASE_FILES
 FILES_151 = FILES_150 + ('usage.json',)
 CONTEXT_FILES = ('context_lm.py', 'context.nn', 'context.json')
-FILES = FILES_151 + CONTEXT_FILES
+FILES_160 = FILES_151 + CONTEXT_FILES
+DISCOURSE_FILES = ('discourse_lm.py', 'discourse.nn', 'discourse.json')
+FILES_170 = FILES_160 + DISCOURSE_FILES
+FILES_180 = FILES_170 + ('ngram.bin',)
+CORE_FILES = ('desktop_core.py', 'core.json', 'dictionary.bin', 'lexical.bin')
+FILES_200 = FILES_180 + CORE_FILES
+FILES = FILES_200 + ('lattice.bin', 'characters.json', 'english.txt')
 # An older installation owns only the files that shipped with its version.
 # Never replace or remove an unrelated file with a newly introduced name.
 OWNED_FILES = {
@@ -49,7 +55,11 @@ OWNED_FILES = {
     '1.4.0': FILES_14,
     '1.5.0': FILES_150,
     '1.5.1': FILES_151,
-    '1.6.0': FILES,
+    '1.6.0': FILES_160,
+    '1.7.0': FILES_170,
+    '1.8.0': FILES_180,
+    '2.0.0': FILES_200,
+    '2.1.0': FILES,
 }
 MARK = '# Managed by HunshiMowang/manage.py'
 SCHEMA = 'a(ss)'
@@ -189,8 +199,6 @@ def update(install, now):
 
     # Compare against a fresh scan. The cache on disk may include removed packages.
     proposed, baseline = cache(base, system=True)
-    if install and 'libpinyin' not in baseline:
-        raise RuntimeError('Install ibus-libpinyin before installing this engine')
     if not install and preferred == ID:
         preferred = ('libpinyin' if 'libpinyin' in baseline and ('ibus', 'libpinyin') in updated
                      else '')

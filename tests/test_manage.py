@@ -13,14 +13,18 @@ ORIGINAL = [('xkb', 'us'), ('ibus', 'libpinyin')]
 ROBUST_FILES = ('robust.py', 'noisy_fwd.nn', 'noisy_rev.nn', 'noisy.json')
 PHRASE_FILES = ('short_rank.py', 'phrase_prior.bin')
 USAGE_FILES = ('usage.json',)
-CONTEXT_FILES = ('context_lm.py', 'context.nn', 'context.json')
+LOCAL_FILES = ('lattice.bin', 'characters.json', 'english.txt')
+CORE_FILES = ('desktop_core.py', 'core.json', 'dictionary.bin', 'lexical.bin') + LOCAL_FILES
+LOOKUP_FILES = ('ngram.bin',) + CORE_FILES
+DISCOURSE_FILES = ('discourse_lm.py', 'discourse.nn', 'discourse.json') + LOOKUP_FILES
+CONTEXT_FILES = ('context_lm.py', 'context.nn', 'context.json') + DISCOURSE_FILES
 
 
 class InstallTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='hsmw-manage-')
         self.addCleanup(temp.cleanup)
-        self.root = root = Path(temp.name)
+        self.root = root = Path(temp.name) / 'desktop'
         self.sources = ORIGINAL.copy()
         self.engines = ['libpinyin', 'other']
         self.active = 'libpinyin'
@@ -38,6 +42,13 @@ class InstallTests(unittest.TestCase):
         self.m = m = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {'gi.repository': SimpleNamespace(Gio=gio, GLib=glib)}):
             spec.loader.exec_module(m)
+        # Use the actual registration template and tiny, distinct package
+        # files. Model loading and validation belong to verify_models.py.
+        m.ROOT = Path(temp.name) / 'package'
+        template = 'ibus/hunshimowang.xml.in'
+        m.write(m.ROOT / template, (SOURCE.parent / template).read_bytes())
+        for name in m.FILES:
+            m.write(m.ROOT / name, b'new ' + name.encode())
         m.os = SimpleNamespace(geteuid=lambda: 1000, environ={}, replace=os.replace)
         m.time = SimpleNamespace(sleep=lambda _: None)
         m.run = Mock(side_effect=self.run_command)
@@ -50,6 +61,10 @@ class InstallTests(unittest.TestCase):
     def run_command(self, *args, env=None):
         m = self.m
         if args[:2] == ('systemctl', '--user'):
+            if args[2] == 'restart':
+                # IBus may reconnect on the first keyboard, so the installer
+                # must explicitly restore the previously active engine.
+                self.active = 'xkb:us::eng'
             return ''
         if args[:2] == ('ibus', 'engine'):
             if len(args) > 2:
@@ -80,7 +95,8 @@ class InstallTests(unittest.TestCase):
         m.write(m.XML, m.ET.tostring(xml))
         m.write(m.DROP, m.dropin(m.SYSTEM).encode())
         m.write(m.CACHE, b'previous cache')
-        m.write(m.APP / 'engine.py', b'previous engine')
+        for name in m.OWNED_FILES[version]:
+            m.write(m.APP / name, b'previous ' + name.encode())
         self.sources = ORIGINAL + [m.ENTRY]
         self.active = m.ID
 
@@ -88,7 +104,7 @@ class InstallTests(unittest.TestCase):
         m = self.m
         self.previous_install(version)
         m.update(True, True)
-        self.assertEqual(m.ET.parse(m.XML).findtext('version'), '1.6.0')
+        self.assertEqual(m.ET.parse(m.XML).findtext('version'), '2.1.0')
         self.assertEqual(self.active, m.ID)
         self.assertEqual(self.sources, ORIGINAL + [m.ENTRY])
         self.assertEqual(set(m.FILES) - set(m.OWNED_FILES[version]), set(added))
@@ -108,6 +124,48 @@ class InstallTests(unittest.TestCase):
 
     def test_upgrade_from_151(self):
         self.check_upgrade('1.5.1', CONTEXT_FILES)
+
+    def test_upgrade_from_160(self):
+        self.check_upgrade('1.6.0', DISCOURSE_FILES)
+
+    def test_failed_upgrade_restores_160(self):
+        self.check_failed_upgrade('1.6.0')
+
+    def test_upgrade_from_170(self):
+        self.check_upgrade('1.7.0', LOOKUP_FILES)
+
+    def test_failed_upgrade_restores_170(self):
+        self.check_failed_upgrade('1.7.0')
+
+    def test_upgrade_from_180(self):
+        self.check_upgrade('1.8.0', CORE_FILES)
+
+    def test_failed_upgrade_restores_180(self):
+        self.check_failed_upgrade('1.8.0')
+
+    def test_upgrade_from_200(self):
+        self.check_upgrade('2.0.0', LOCAL_FILES)
+
+    def test_failed_upgrade_restores_200(self):
+        self.check_failed_upgrade('2.0.0')
+
+    def test_incomplete_package_restores_200_before_reload(self):
+        m = self.m
+        self.previous_install('2.0.0')
+        before = self.snapshot()
+        for name in LOCAL_FILES:
+            with self.subTest(name=name):
+                missing = m.ROOT / name
+                data = missing.read_bytes()
+                missing.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    m.update(True, True)
+                self.assertEqual(before, self.snapshot())
+                self.assertEqual(self.active, m.ID)
+                self.assertEqual(self.sources, ORIGINAL + [m.ENTRY])
+                missing.write_bytes(data)
+        self.assertFalse(any(c.args[:3] == ('systemctl', '--user', 'daemon-reload')
+                             for c in m.run.call_args_list))
 
     def check_failed_upgrade(self, version):
         m = self.m
@@ -140,7 +198,11 @@ class InstallTests(unittest.TestCase):
                                ('1.3.1', ROBUST_FILES + PHRASE_FILES + USAGE_FILES + CONTEXT_FILES),
                                ('1.4.0', PHRASE_FILES + USAGE_FILES + CONTEXT_FILES),
                                ('1.5.0', USAGE_FILES + CONTEXT_FILES),
-                               ('1.5.1', CONTEXT_FILES)]:
+                               ('1.5.1', CONTEXT_FILES),
+                               ('1.6.0', DISCOURSE_FILES),
+                               ('1.7.0', LOOKUP_FILES),
+                               ('1.8.0', CORE_FILES),
+                               ('2.0.0', LOCAL_FILES)]:
             self.previous_install(version)
             for name in names:
                 foreign = m.APP / name
@@ -170,6 +232,37 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.sources, ORIGINAL)
         self.assertEqual(extra.read_text(), 'leave me')
         self.assertFalse(m.DROP.exists())
+
+    def test_install_and_uninstall_without_libpinyin(self):
+        m = self.m
+        self.engines = ['other']
+        original = [('xkb', 'us'), ('ibus', 'other')]
+        self.sources = original.copy()
+        self.active = 'other'
+        m.update(True, True)
+        self.assertEqual(self.sources, original + [m.ENTRY])
+        self.assertEqual(self.active, 'other')
+        self.assertEqual(m.registry(m.CACHE.read_bytes()), {'other', m.ID})
+        for name in LOCAL_FILES:
+            self.assertEqual((m.APP / name).read_bytes(), (m.ROOT / name).read_bytes())
+        m.update(False, True)
+        self.assertEqual(self.sources, original)
+        self.assertEqual(self.active, 'other')
+        self.assertEqual(m.registry(m.CACHE.read_bytes()), {'other'})
+        self.assertFalse(any((m.APP / name).exists() for name in LOCAL_FILES))
+
+    def test_keyboard_only_desktop(self):
+        m = self.m
+        self.engines = []
+        self.sources = [('xkb', 'us')]
+        self.active = 'xkb:us::eng'
+        m.update(True, True)
+        self.assertEqual(self.sources, [('xkb', 'us'), m.ENTRY])
+        self.assertEqual(self.active, 'xkb:us::eng')
+        self.active = m.ID
+        m.update(False, True)
+        self.assertEqual(self.sources, [('xkb', 'us')])
+        self.assertEqual(self.active, 'xkb:us::eng')
 
     def test_foreign_xml(self):
         m = self.m

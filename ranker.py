@@ -1,4 +1,6 @@
 """CPU-only Chinese IME rescoring. The model is read-only and has no user cache."""
+import ctypes as C
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -7,6 +9,37 @@ import sqlite3
 DB = Path(__file__).with_name("language.sqlite")
 WINDOW = 32
 VERSION = 12
+
+
+class NativeScores:
+    """Precompiled, read-only character counts. Only the packaged data is retained."""
+    def __init__(self, db):
+        data=db.with_name('ngram.bin').read_bytes()
+        if data[:8]!=b'HSMWNG18' or len(data)<72:
+            raise ValueError('Invalid language index header')
+        digest=sha256()
+        with db.open('rb') as stream:
+            for block in iter(lambda:stream.read(256*1024),b''):
+                digest.update(block)
+        if (digest.digest()!=data[8:40]
+                or sha256(memoryview(data)[72:]).digest()!=data[40:72]):
+            raise ValueError('Mismatched static language index')
+        dll=C.CDLL(str(db.with_name('hunshi_neural.so')))
+        dll.ngram_open.argtypes=(C.c_char_p,C.c_size_t)
+        dll.ngram_open.restype=C.c_void_p
+        dll.ngram_close.argtypes=(C.c_void_p,)
+        dll.ngram_close.restype=None
+        self.lib=dll
+        for func,n in ((dll.ngram_sentence,2),(dll.ngram_boundary,3)):
+            func.argtypes=(C.c_void_p,)+(C.c_wchar_p,)*n
+            func.restype=C.c_double
+        self.handle=dll.ngram_open(data[72:],len(data)-72)
+        if not self.handle:raise ValueError('Invalid static language index')
+
+    def close(self):
+        if self.handle:
+            self.lib.ngram_close(self.handle)
+            self.handle=None
 
 
 class LanguageModel:
@@ -25,30 +58,59 @@ class LanguageModel:
             self.db.execute('pragma mmap_size=16777216')
             if self.db.execute('pragma user_version').fetchone()[0] != VERSION:
                 raise ValueError('Incompatible language model')
+            self.native=None
+            self.words=None
             self.total,self.unigram=self._read('lm','')
             self._read('words','nihao')
+            try:
+                self.native=NativeScores(path)
+            except (AttributeError, ValueError, OSError):
+                pass
+            # Index all dictionary keys once, including codes that are never
+            # typed. A miss must not create a new entry from a user's text.
+            self.words=frozenset(row[0] for row in self.db.execute('SELECT code FROM words'))
         except Exception:
+            if getattr(self,'native',None):self.native.close()
             self.db.close()
             raise
 
     def _read(self,table,key):
+        if table=='words' and self.words is not None and key not in self.words:
+            return None
         sql = ('SELECT payload FROM lm WHERE prefix=?' if table=='lm'
                else 'SELECT payload FROM words WHERE code=?')
         row=self.db.execute(sql,(key,)).fetchone()
         return json.loads(row[0]) if row else None
 
     def close(self):
+        if self.native:
+            self.native.close()
+            self.native=None
+        self.words=None
         self.db.close()
+
+    def prefetch(self, words, left):
+        if self.native:return {}
+        histories=set()
+        for word in words:
+            buf=left[-4:]+word
+            for end in range(len(buf)-len(word),len(buf)):
+                for width in range(1,min(end,4)+1):
+                    histories.add(buf[end-width:end])
+        return self._batch('lm',histories)
 
     def _batch(self, table, keys):
         # All bindings are transient. One read for the windows of a sentence,
         # rather than one SQL statement per character and n-gram order.
         if not keys:
             return {}
+        values=dict.fromkeys(keys)
+        if table=='words' and self.words is not None:
+            keys=self.words.intersection(keys)
+            if not keys:return values
         column = 'prefix' if table == 'lm' else 'code'
         holes = ','.join('?' for _ in keys)
         sql = f'SELECT {column},payload FROM {table} WHERE {column} IN ({holes})'
-        values = dict.fromkeys(keys)
         for key, payload in self.db.execute(sql, tuple(keys)):
             values[key] = json.loads(payload)
         return values
@@ -73,6 +135,8 @@ class LanguageModel:
     def _boundary(self, left, word, right, cache):
         # Compare the candidate's transitions with/without either boundary.
         # Right evidence is available only inside the already typed pinyin.
+        if self.native:
+            return self.native.lib.ngram_boundary(self.native.handle,left[-4:],word,right[:1])
         delta=0.
         if left:
             for i,c in enumerate(word[:2]):
@@ -165,6 +229,8 @@ class LanguageModel:
         return top-base,word
 
     def _sentence(self, text, left, cache):
+        if self.native:
+            return self.native.lib.ngram_sentence(self.native.handle,left[-4:],text)
         return sum(self._logp(char, left[-4:] + text[max(0,i-4):i], cache)
                    for i, char in enumerate(text))
 
@@ -216,14 +282,7 @@ class LanguageModel:
                 sentence_scores[s]=self._sentence(s,prefix,cache)
             return sentence_scores[s]
         if alternatives:
-            histories=set()
-            for option in [base, *alternatives]:
-                string=prefix[-4:]+option
-                offset=len(prefix[-4:])
-                for i in range(offset,len(string)):
-                    for length in range(1,min(i,4)+1):
-                        histories.add(string[i-length:i])
-            cache.update(self._batch('lm',histories.difference(cache)))
+            cache.update(self.prefetch([base,*alternatives],prefix))
             best=fluency(base)
             for rank, option in enumerate(alternatives):
                 if len(option)!=len(base):

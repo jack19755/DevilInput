@@ -1,42 +1,19 @@
-"""Ubuntu libpinyin ABIs 13 and 15. Only system tables and transient state."""
+"""Offline Ubuntu front end for the shared C++ decoder."""
+from bisect import bisect_left
 import ctypes as C
-import os
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 import sqlite3
-import sysconfig
-import tempfile
 from ranker import LanguageModel
-from neural_lm import NeuralLM
+from neural_lm import NeuralLM, BeamSession
+from desktop_core import SharedCore
 from robust import Robust
 from short_rank import FullPinyin
 from context_lm import ContextLM
+from discourse_lm import DiscourseLM
 from spelling import Speller, preferences, edit_kind, COMMON
 
-SYSTEM = Path('/usr/lib') / sysconfig.get_config_var('MULTIARCH') / 'libpinyin/data'
-EXTRA = Path('/usr/share/ibus-libpinyin')
-P, S, U, I, Z, B = C.c_void_p, C.c_char_p, C.c_uint, C.c_int, C.c_size_t, C.c_bool
-
-
-def pinyin_abi(header):
-    """Select the library *and* sort convention matching the installed tables."""
-    # Jammy 2.6 uses enum value 2 for length + spelling length + frequency.
-    # Noble 2.8 and Resolute 2.10 use a bit mask and exclude longer completions.
-    # The two table formats are incompatible even if both libraries exist.
-    formats = {'6': (13, 2), '7': (15, 2 | 4 | 8 | 16)}
-    version = next((line.partition(':')[2].strip() for line in header
-                    if line.startswith('binary format version:')), None)
-    if version not in formats:
-        raise RuntimeError(f'Unsupported libpinyin-data binary format: {version!r}')
-    return formats[version]
-
-
-try:
-    TABLE_HEADER = (SYSTEM / 'table.conf').read_text().splitlines()
-except FileNotFoundError as error:
-    raise FileNotFoundError('libpinyin-data is required') from error
-PINYIN_ABI, SORT = pinyin_abi(TABLE_HEADER)
-lib = C.CDLL(f'libpinyin.so.{PINYIN_ABI}')
-glib = C.CDLL('libglib-2.0.so.0')
+P, S, I, Z = C.c_void_p, C.c_char_p, C.c_int, C.c_size_t
 
 
 def bind(library, name, result, *params):
@@ -45,33 +22,6 @@ def bind(library, name, result, *params):
     return f
 
 
-def api(name, result, *params):
-    return bind(lib, 'pinyin_' + name, result, *params)
-
-
-init = api('init', P, S, S)
-fini = api('fini', None, P)
-options = api('set_options', B, P, U)
-allocate = api('alloc_instance', P, P)
-release = api('free_instance', None, P)
-reset = api('reset', B, P)
-parse = api('parse_more_full_pinyins', Z, P, S)
-guess = api('guess_sentence', B, P)
-guess_with_prefix = api('guess_sentence_with_prefix', B, P, S)
-candidates = api('guess_candidates', B, P, Z, U)
-count = api('get_n_candidate', B, P, C.POINTER(U))
-candidate = api('get_candidate', B, P, U, C.POINTER(P))
-candidate_type = api('get_candidate_type', B, P, P, C.POINTER(I))
-value = api('get_candidate_string', B, P, P, C.POINTER(S))
-choose = api('choose_candidate', I, P, Z, P)
-aux = api('get_full_pinyin_auxiliary_text', B, P, Z, C.POINTER(P))
-free = bind(glib, 'g_free', None, P)
-begin = api('begin_add_phrases', P, P, C.c_uint8)
-insert = api('iterator_add_phrase', B, P, S, S, I)
-end = api('end_add_phrases', None, P)
-
-INCOMPLETE, DIVIDE, RESPLIT, ADJUST = 8, 128, 256, 512
-CORRECT = 0xff << 21
 SHORT = {'hsmw': '混世魔王', 'nh': '你好', 'zg': '中国', 'xiexie': '谢谢',
          'xx': '谢谢', 'zj': '再见', 'srf': '输入法', 'pysrf': '拼音输入法'}
 
@@ -100,19 +50,19 @@ class OpenCC:
 
 class Dictionary:
     """One shared read-only model. No contact with the existing IME's userdir."""
-    def __init__(self):
-        # Seed only the format header expected by libpinyin's UserTableInfo.
-        # Never point it at a persistent profile, even during error recovery.
-        with tempfile.TemporaryDirectory(prefix='hsmw-', dir=os.getenv('XDG_RUNTIME_DIR')) as temp:
-            fields = ('binary format version:', 'model data version:', 'database format:')
-            metadata = [line for line in TABLE_HEADER if line.startswith(fields)]
-            (Path(temp) / 'user.conf').write_text('\n'.join(metadata) + '\n')
-            self.context = init(os.fsencode(SYSTEM), os.fsencode(temp))
-            if not self.context:
-                raise RuntimeError('Unable to open the system pinyin model')
-            self._load_local_words()
-            options(self.context, INCOMPLETE | DIVIDE | RESPLIT | ADJUST | CORRECT)
-        self.english = None
+    def __init__(self,backend='auto'):
+        if backend not in ('auto','core'):
+            raise ValueError('Unknown backend')
+        self.closed=False
+        try:
+            self.core=SharedCore()
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            if backend=='core':raise
+            # An independently verified statistical lexicon can still give
+            # exact words if a local native index was damaged after install.
+            self.core=None
+        # Only the read-only neural pass runs off-thread.
+        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ime-typos')
         self.traditional = None
         try:
             self.ranker = LanguageModel()
@@ -125,7 +75,7 @@ class Dictionary:
             # Production falls back to the 1.2 path, never a remote service.
             self.neural = None
         try:
-            self.speller = Speller()
+            self.speller = Speller(core=self.core)
         except (OSError, AttributeError, ValueError, TypeError):
             self.speller = None
         try:
@@ -140,31 +90,27 @@ class Dictionary:
             self.disambiguator = ContextLM(self.neural) if self.phrases else None
         except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
             self.disambiguator = None
-        path = EXTRA / 'db/english.db'
-        if path.is_file():
-            self.english = sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1',
-                                           uri=True, cached_statements=0)
-
-    def _load_local_words(self):
-        # Despite the filename, this is a packaged list of slang, read offline.
-        path = EXTRA / 'network.txt'
-        if not path.is_file():
-            return
-        iterator = begin(self.context, 6)  # NETWORK_DICTIONARY
-        if not iterator:
-            return
         try:
-            for line in path.read_bytes().splitlines():
-                items = line.split()
-                if line.startswith(b'#') or len(items) not in (2, 3):
-                    continue
-                freq = int(items[2]) if len(items) == 3 and items[2].isdigit() else -1
-                insert(iterator, items[0], items[1], freq)
-        finally:
-            end(iterator)
+            self.discourse = DiscourseLM(self.neural) if self.phrases else None
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+            self.discourse = None
+        try:
+            self.english=Path(__file__).with_name('english.txt').read_text('ascii').splitlines()
+        except (OSError,ValueError):
+            self.english=[]
+
+    def literal(self,raw):
+        if len(raw)<3 or not raw.isalpha():return False
+        i=bisect_left(self.english,raw)
+        return i<len(self.english) and self.english[i]==raw
 
     def close(self):
-        if self.context:
+        if not self.closed:
+            self.closed=True
+            if self.worker:
+                self.worker.shutdown(wait=True)
+            if self.discourse:
+                self.discourse.close()
             if self.disambiguator:
                 self.disambiguator.close()
             if self.robust:
@@ -175,26 +121,77 @@ class Dictionary:
                 self.neural.close()
             if self.ranker:
                 self.ranker.close()
-            if self.english:
-                self.english.close()
             if self.traditional:
                 self.traditional.close(self.traditional.ctx)
-            fini(self.context)
-            self.context = None
+            if self.core:self.core.close()
 
 
 class Decoder:
     """Candidate indices live only until the next call to refresh or clear."""
+    # Each snapshot owns the page containing its immutable raw offsets.
+    _state = ('raw','has_prefix','parsed','total','items','scanned',
+              'originals','corrections','multi','complete','strong_fix','page','route','_tail','method')
+    _undo_limit = 3
+
     def __init__(self, model):
         self.model = model
-        self.instance = allocate(model.context)
-        if not self.instance:
-            raise RuntimeError('Unable to create pinyin session')
         self.traditional = False
         self.has_prefix = False
+        self.beam = BeamSession()
+        self.repair_beam = BeamSession()
+        self.pending = None
+        self.single_job = None
+        self._undo = []
         self.clear()
 
+    def _join(self):
+        if self.pending is not None or self.single_job is not None:
+            wait([job for job in (self.single_job,self.pending) if job is not None])
+            self.single_job=self.pending=None
+
+    @staticmethod
+    def _early_scores(nn,session,batch,prefix):
+        # This runs on the one correction worker, before its multi-edit job.
+        # Only immutable neural weights and the worker's own beam are touched.
+        return {parts:nn.search(parts,prefix,[],session=session,top_only=True)
+                for parts in batch}
+
+    @staticmethod
+    def _single_inputs(raw,paths):
+        exact,sounds=paths[0]
+        peak=paths[1][0]
+        for score,parts in paths[1:]:
+            if score<peak-5.0 or (sounds and score<exact+1):break
+            code=''.join(parts)
+            if code==raw[:-1] and raw[-1]!=raw[-2]:continue
+            yield score,parts,code
+
+    def _discard(self):
+        self._join()
+        self.beam.clear()
+        self.repair_beam.clear()
+        self._settings = None
+        self._undo.clear()
+
+    def _save_prefix(self):
+        # Keep only strict prefixes of the active spelling. The discarded
+        # tail on deletion is never put into a redo stack.
+        if len(self._undo)==self._undo_limit:
+            self._undo.pop(0)
+        self._undo.append(tuple(getattr(self,k) for k in self._state))
+        self.has_prefix=False
+
+    def _restore_prefix(self):
+        self.beam.clear()
+        self.repair_beam.clear()
+        for k,value in zip(self._state,self._undo.pop()):
+            setattr(self,k,value)
+
     def clear(self):
+        self._discard()
+        self._reset_page()
+
+    def _reset_page(self):
         self.raw = ''
         self.parsed = 0
         self.total = 0
@@ -205,20 +202,14 @@ class Decoder:
         self.multi = set()
         self.complete = False
         self.strong_fix = False
-        # In libpinyin 2.8 pinyin_reset() clears the token list but retains the
-        # last UTF-32 prefix. Release that instance on every context boundary.
-        if self.has_prefix:
-            self.close()
-            self.instance = allocate(self.model.context)
-            if not self.instance:
-                raise RuntimeError('Cannot reset pinyin session')
-        self.has_prefix = False
-        reset(self.instance)
+        self.page=None
+        self.method='empty'
+        self.route='core' if self.model.core else 'emergency'
+        self._tail=None
+        self.has_prefix=False
 
     def close(self):
-        if self.instance:
-            release(self.instance)
-            self.instance = None
+        self.clear()
 
     def toggle_traditional(self):
         if not self.model.traditional:
@@ -237,36 +228,106 @@ class Decoder:
             self.items.append((rendered, index))
             self.originals[rendered] = word
 
-    def refresh(self, raw, prefix='', *, enhanced=True, context=True, neural=True,
+    def refresh(self, raw, prefix='', *, earlier=(), discourse=True, enhanced=True, context=True, neural=True,
                 correction=True, edit_hint=None, robust=True, refine=True, disambiguate=True):
-        self.clear()
         if not raw:
+            self.clear()
             return
-        self.raw = raw
-        self.parsed = parse(self.instance, raw.encode('ascii'))
-        if self.parsed:
-            if prefix and context:
-                self.has_prefix = True
-                if not guess_with_prefix(self.instance, prefix[-6:].encode()):
-                    guess(self.instance)
-            else:
-                guess(self.instance)
-            candidates(self.instance, 0, SORT)
-            n = U()
-            count(self.instance, C.byref(n))
-            self.total = n.value
+        if not context:
+            prefix, earlier, edit_hint = '', (), None
+        settings=(prefix,earlier,enhanced,context,neural,correction,edit_hint,robust,
+                  refine,disambiguate,discourse,self.traditional)
+        if self.raw and settings==self._settings and raw.startswith(self.raw) and len(raw)==len(self.raw)+1:
+            self._save_prefix()
+        elif self._undo and settings==self._settings and raw==self._undo[-1][0]:
+            self._restore_prefix()
+            return
+        else:
+            self._discard()
+        self._settings=settings
+        self._reset_page()
+        self.raw=raw
+        english=self.model.literal(raw)
+        paths=None
+        if (enhanced and correction and self.model.speller and self.model.ranker
+                and 4<=len(raw)<=64 and raw.isalpha() and raw not in SHORT
+                and not english and raw not in self.model.speller.sounds
+                and not preferences(raw,prefix)):
+            try:
+                paths=self.model.speller.paths(raw)
+            except (ValueError,IndexError,KeyError,TypeError,OSError):
+                # Preserve the normal synchronous fallback and error path.
+                pass
+        if paths and robust and self.model.worker and neural and context and self.model.neural:
+            try:
+                # For longer compatible readings, the first single-edit
+                # hypotheses always need neural scores. Overlap that part
+                # with word-graph search without touching the candidate UI.
+                if (len(paths)>1 and
+                        (not paths[0][1] or paths[1][0]>=paths[0][0]+3.5)):
+                    batch=[]
+                    for _,parts,_ in self._single_inputs(raw,paths):
+                        if len(parts)<5:break
+                        batch.append(tuple(parts))
+                        if len(batch)==3:break
+                    if batch:
+                        self.single_job=self.model.worker.submit(
+                            self._early_scores,self.model.neural,self.repair_beam,batch,prefix)
+                if (not paths[0][1] and self.model.robust
+                        and any(c in 'aeiouv' for c in raw)):
+                    self.pending=self.model.worker.submit(
+                        self.model.robust.prepare,raw,prefix[-32:],self.repair_beam)
+            except RuntimeError:
+                # submit can fail after enqueueing on thread-constrained hosts.
+                self.model.worker.shutdown(wait=True,cancel_futures=True)
+                self.model.worker=None
+                self.single_job=self.pending=None
+        try:
+            self._decode(raw,prefix,earlier,discourse,enhanced,context,neural,
+                         correction,edit_hint,robust,refine,disambiguate,english,paths)
+        finally:
+            # No late updates, stale candidates or in-flight inputs on blur.
+            self._join()
+
+    def _decode(self,raw,prefix,earlier,discourse,enhanced,context,neural,
+                correction,edit_hint,robust,refine,disambiguate,english,paths):
+        # The worker can score typos while the main thread searches the
+        # word graph. The two threads never share mutable beam state.
+        core=self.model.core
+        if core:
+            if not prefix:
+                self.page=core.query(raw)
+                if self.page:self.method='lexical'
+            if (not self.page and enhanced and context and neural and refine and disambiguate
+                    and self.model.neural and self.model.neural.fast and self.model.disambiguator
+                    and 9<=len(raw)<=64 and raw.isalpha()):
+                nn=self.model.neural
+                owner=self.beam.acquire(nn)
+                self.page=core.query(raw,prefix,networks=(
+                    nn.handle,self.model.disambiguator.handle,owner.ptr))
+                if self.page:self.method='consensus'
+            if not self.page:
+                self.page=core.query(raw,prefix,seeds=True)
+                self.method='lattice' if self.page else 'literal'
+            if self.page:
+                self.parsed=len(raw)
+                self.has_prefix=bool(prefix)
+                self.total=self.page.count
+        elif self.model.ranker and raw.isalpha():
+            for row in self.model.ranker._read('words',raw) or ():
+                self._add(row[0],None)
+            self.total=len(self.items)
+            if self.total:self.parsed=len(raw)
         if raw in SHORT:
             self._add(SHORT[raw], None)
         self.ensure(3)
-        if self.model.english and len(raw) >= 3 and raw.isalpha():
-            # Only exact matches against the system English dictionary.
-            if self.model.english.execute('select 1 from english where word=?', (raw,)).fetchone():
-                self._add(raw, None)
+        if english:
+            self._add(raw,None)
         self.ensure(10)
         if (enhanced and self.model.ranker and self.total and self.items
                 and raw not in SHORT and self.parsed == len(raw) and len(raw)>=4):
             try:
-                self._rerank(prefix,context,neural,refine,disambiguate)
+                self._rerank(prefix,context,neural,refine,disambiguate,earlier,discourse)
             except (sqlite3.Error, ValueError, IndexError, KeyError, TypeError, OSError):
                 self.model.ranker.close()
                 self.model.ranker = None
@@ -276,9 +337,7 @@ class Decoder:
         leader = ''
         if self.items and self.parsed == len(raw) and 'yixia' in raw.replace("'",''):
             rendered,index = self.items[0]
-            ptr,kind = P(),I()
-            if index is None or (candidate(self.instance,index,C.byref(ptr)) and ptr
-                    and candidate_type(self.instance,ptr,C.byref(kind)) and kind.value==1):
+            if index is None or self._sentence_candidate(index):
                 leader = self.originals[rendered]
         preferred = preferences(raw, left, leader)
         if preferred:
@@ -287,14 +346,15 @@ class Decoder:
         elif (correction and self.model.speller and self.model.ranker
               and 4 <= len(raw) <= 64 and raw.isalpha() and raw not in self.originals):
             try:
-                self._repair(left, neural and context, edit_hint if context else None)
+                self._repair(left, neural and context, edit_hint if context else None, paths)
             except (ValueError, IndexError, KeyError, TypeError, OSError, sqlite3.Error):
                 # One missing optional component must not break ordinary input.
+                self._join()
                 self.model.speller.close()
                 self.model.speller = None
 
             # Pure initials belong to the existing abbreviation decoder.
-            if (robust and neural and context and not self.complete and (self.total or self.corrections)
+            if (robust and neural and context and not self.complete and (self.total or self.corrections or raw[0] not in 'iuv')
                     and any(c in 'aeiouv' for c in raw) and self.model.neural
                     and self.model.speller and self.model.robust):
                 try:
@@ -304,7 +364,14 @@ class Decoder:
                     self.model.robust = None
 
     def _multi(self, left):
-        proposals=self.model.robust.propose(self.raw,left,self.model.ranker)
+        prepared=None
+        if self.pending is not None:
+            try:
+                prepared=self.pending.result()
+            finally:
+                self.pending=None
+        proposals=self.model.robust.propose(self.raw,left,self.model.ranker,
+                                            prepared=prepared,session=self.repair_beam)
         if not proposals:
             return
         first=self.items[0][0] if self.items else ''
@@ -334,6 +401,13 @@ class Decoder:
                 # from nihaom. A pure reorder must keep its native offset.
                 index=next(j for j,(w,_) in enumerate(self.items) if w==shown)
                 if index<=pos or self.raw.startswith(code):
+                    # The word graph can now resolve a mixed abbreviation
+                    # before the correction network independently confirms it.
+                    source=self.items[index][1]
+                    if (not i and not index and not previous and self.page and code!=self.raw and
+                            (source is None or self.page.rows[source].used==len(self.raw))):
+                        self.corrections[shown]=py
+                        self.multi.add(shown)
                     continue
                 if shown in self.corrections:
                     self.items.insert(pos,self.items.pop(index))
@@ -368,16 +442,16 @@ class Decoder:
         self.originals[displayed]=word
         self.items.insert(at,(displayed,None))
 
-    def _repair(self, prefix, neural, edit_hint):
-        paths=self.model.speller.paths(self.raw)
-        self.complete = bool(paths and paths[0][1]) or self.raw in self.model.speller.sounds
+    def _repair(self, prefix, neural, edit_hint, paths=None):
+        if self.raw in self.model.speller.sounds:
+            self.complete=True
+            return
+        if paths is None:
+            paths=self.model.speller.paths(self.raw)
+        self.complete = bool(paths and paths[0][1])
         if len(paths)<2:
             return
         exact,sounds=paths[0]
-        # A single syllable such as xian is already complete. Protect both
-        # intentional one-syllable input and explicit one-key abbreviations.
-        if self.raw in self.model.speller.sounds:
-            return
         peak=paths[1][0]
         if sounds and peak < exact + 3.5:
             # A missing final vowel may still leave legal pinyin. An
@@ -400,14 +474,8 @@ class Decoder:
         stats=self.model.ranker
         choices=[]
         reliable=set()
-        for score,parts in paths[1:]:
-            if score<peak-5.0 or (sounds and score<exact+1):
-                break
-            code=''.join(parts)
-            if code==self.raw[:-1] and self.raw[-1]!=self.raw[-2]:
-                # A trailing initial often starts the next syllable. Never
-                # eat that key by turning a partial selection into a repair.
-                continue
+        early=self.single_job.result() if self.single_job else {}
+        for score,parts,code in self._single_inputs(self.raw,paths):
             entries=[r for r in stats._read('words',code) or [] if r[1].split()==parts]
             usual=preferences(code,prefix)
             if usual:
@@ -419,7 +487,9 @@ class Decoder:
             if neural and self.model.neural and (not word or len(parts)>=5):
                 # Request character paths for the corrected syllables only.
                 # No recursive lookup and no mutations of the live decoder.
-                predictions=self.model.neural.search(parts,prefix,[])
+                predictions=early.get(tuple(parts))
+                if predictions is None:
+                    predictions=self.model.neural.search(parts,prefix,[],session=self.beam,top_only=True)
                 if predictions:
                     top,prob=predictions[0]
                     if prob < -max(5.,len(parts)*.9) and not word:
@@ -449,7 +519,7 @@ class Decoder:
             return
         seen=set()
         first=self.items[0][0] if self.items else ''
-        # Protect a real abbreviation already resolved by libpinyin, such
+        # Protect a real abbreviation already resolved by the word graph, such
         # as shu-r-fa → 输入法. Its raw length is not a typo signal.
         incumbent=any(self.display(word)==first for _,word,_,_ in choices)
         for score,word,spelling,code in sorted(choices,reverse=True):
@@ -481,15 +551,12 @@ class Decoder:
             if len(seen)>=2:
                 break
 
-    def _rerank(self, prefix, context, neural, refine, disambiguate):
+    def _rerank(self, prefix, context, neural, refine, disambiguate, earlier, discourse):
         native = self.originals[self.items[0][0]]
         full=[]
         if context and len(native)>=4:
             for rendered,index in self.items[:3]:
-                ptr, kind = P(), I()
-                if (index is not None and candidate(self.instance,index,C.byref(ptr))
-                        and ptr and candidate_type(self.instance,ptr,C.byref(kind))
-                        and kind.value==1):  # NBEST_MATCH_CANDIDATE
+                if index is not None and self._sentence_candidate(index):
                     full.append(self.originals[rendered])
         spelling = self.spelling()
         winner, extra = self.model.ranker.propose(
@@ -504,8 +571,9 @@ class Decoder:
             try:
                 suggestions = self.model.neural.propose(
                     self.raw, spelling, prefix, seeds, self.model.ranker,
-                    refine=refine and self.model.phrases is not None)
+                    refine=refine and self.model.phrases is not None,session=self.beam)
             except (OSError, ValueError, IndexError, TypeError, KeyError, sqlite3.Error):
+                self._join()
                 self.model.neural.close()
                 self.model.neural = None
                 return
@@ -529,7 +597,8 @@ class Decoder:
             try:
                 seeds = [self.originals[w] for w,_ in self.items[:6]]
                 choice = self.model.disambiguator.propose(
-                    self.raw, spelling, prefix[-32:], seeds, self.model.phrases)
+                    self.raw, spelling, prefix[-32:], seeds, self.model.phrases,
+                    short_stats=self.model.ranker if self.method=='lattice' else None)
                 if choice:
                     word,pos=choice
                     if not pos or self.display(word) not in self.originals:
@@ -538,43 +607,56 @@ class Decoder:
                 self.model.disambiguator.close()
                 self.model.disambiguator = None
 
+        if (earlier and context and neural and refine and self.items
+                and self.model.neural and self.model.phrases):
+            seeds = [self.originals[w] for w,_ in self.items[:8]]
+            winner = self.model.phrases.across_clauses(
+                self.model.neural, self.model.ranker, self.raw, spelling, seeds, prefix, earlier,
+                self.model.discourse if discourse and disambiguate else None)
+            if winner:
+                self._promote(winner,0)
+
+    def _sentence_candidate(self,index):
+        if self.page:
+            return index>=0 and bool(self.page.rows[index].sentence)
+        return False
+
+    def _deep_page(self,amount):
+        # Consult the static tail only after exhausting the normal page.
+        # A rare character always consumes just its first syllable, including
+        # an explicit separator if one was typed.
+        if self._tail is None:
+            py=self.page.spelling.split(' ',1)[0].split("'",1)[0]
+            chars=self.model.core.characters.get(py,'') if self.raw.startswith(py) else ''
+            used=len(py)+int(self.raw[len(py):].startswith("'"))
+            self._tail=(chars,0,used)
+        chars,i,used=self._tail
+        while i<len(chars) and len(self.items)<amount:
+            self._add(chars[i],-used)
+            i+=1
+        self._tail=(chars,i,used)
+
     def ensure(self, amount):
-        while self.scanned < self.total and len(self.items) < amount:
-            idx = self.scanned
-            self.scanned += 1
-            ptr, s = P(), S()
-            if candidate(self.instance, idx, C.byref(ptr)) and ptr and value(
-                    self.instance, ptr, C.byref(s)) and s.value:
-                self._add(s.value.decode(), idx)
+        if self.page:
+            while self.scanned<self.page.count and len(self.items)<amount:
+                idx=self.scanned
+                self.scanned+=1
+                self._add(self.page.rows[idx].text,idx)
+            if len(self.items)<amount and amount>10:
+                self._deep_page(amount)
 
     def select(self, idx):
         """Return the simplified source, so a later script switch covers all parts."""
         if not (0 <= idx < len(self.items)):
             return '', 0
+        self._discard()
         word, source = self.items[idx]
         word = self.originals[word]
         if source is None:
             return word, len(self.raw)
-        ptr = P()
-        if not candidate(self.instance, source, C.byref(ptr)) or not ptr:
-            return '', 0
-        used = choose(self.instance, 0, ptr)
-        if used <= 0 or used > self.parsed:
-            return '', 0
-        while used < len(self.raw) and self.raw[used] == "'":
-            used += 1
-        return word, used
+        if source<0:
+            return word,-source
+        return word,self.page.rows[source].used
 
     def spelling(self):
-        if not self.parsed or "'" in self.raw:
-            return self.raw
-        buf = P()
-        try:
-            if aux(self.instance, self.parsed, C.byref(buf)) and buf:
-                result = C.string_at(buf).decode().replace('|', '').strip()
-                if result.replace(' ', '') == self.raw[:self.parsed]:
-                    return result + self.raw[self.parsed:]
-        finally:
-            if buf:
-                free(buf)
-        return self.raw
+        return self.page.spelling if self.page else self.raw

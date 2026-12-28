@@ -16,6 +16,8 @@ REPLIES = {
     'xiang yi xia':'想一下', 'zao shui ba':'早睡吧', 'zai hui':'再会',
     'zai shuo':'再说', 'qu na':'去哪', 'wan an':'晚安',
 }
+# Good adjacent cues can be poor topic labels at a sentence boundary.
+LOCAL_ONLY = frozenset('重大 具体 未来 还有 直接 已有 可能 最终 一定 请你 形成 取得 逐渐 改变'.split())
 
 
 def pack(word):
@@ -77,6 +79,7 @@ class FullPinyin:
                 self.starts.setdefault(parts[0], []).append(parts)
         self.topics['shi','li']['视力'] += ('孩子','学生','验光')
         self.topics['bu','shu']['不熟'] += ('对本地','对当地','人生地')
+        self.topic_widths = sorted({len(k) for k,g in self.topics.items() if len(g)>1}, reverse=True)
         for rows in self.starts.values():
             rows.sort(key=len, reverse=True)
 
@@ -103,6 +106,80 @@ class FullPinyin:
             if len(matching)==1:
                 text=text[:i]+matching[0]+text[i+2:]
         return text
+
+    def across_clauses(self, nn, stats, raw, spelling, seeds, left, earlier, discourse=None):
+        """Only compare verified homophones. Never feed a past clause to a
+        model trained on directly adjacent characters as if it were a prefix.
+        """
+        text = seeds[0]
+        parts = nn.align(raw, spelling, text, minimum=2)
+        if not parts:
+            return None
+        # A confirmed term can recur even if we have no topic labels for it.
+        # Only consider strong, full-length dictionary alternatives with the
+        # same reading at the start of a clause, never a prefix completion.
+        if not left and 2 <= len(parts) <= 4 and tuple(parts) not in self.topics:
+            alternatives = [w for w in seeds if len(w)==len(parts) and self.weight(w)>=9
+                            and all(pair in nn.outputs for pair in zip(w,parts))]
+            for clause in reversed(earlier):
+                matches = [w for w in alternatives if w in clause]
+                if matches:
+                    if len(matches)==1 and matches[0]!=text:
+                        return matches[0]
+                    break
+        result = text
+        scores = None
+        for start in range(len(parts)-1):
+            for width in self.topic_widths:
+                end = start + width
+                if end > len(parts):
+                    continue
+                reading = tuple(parts[start:end])
+                group = self.topics.get(reading, {})
+                old = text[start:end]
+                options = discourse.groups.get(reading, ()) if discourse else ()
+                if old not in options and (len(group)<2 or old not in group):
+                    continue
+                before, after = left + text[:start], text[end:]
+                # The new sentence's own cues and established phrases (e.g.
+                # 邮箱地址) take precedence over the previous topic.
+                if any(c in before or c in after for cues in group.values() for c in cues):
+                    break
+                if any(self.weight(before[len(before)-a:]+old+after[:b]) >= 9
+                       for a in range(min(len(before),4-width)+1)
+                       for b in range(min(len(after),4-width-a)+1) if a+b):
+                    break
+                replacement = old
+                for clause in reversed(earlier):
+                    hits = [word for word,cues in group.items()
+                            if word in clause or any(c in clause and c not in LOCAL_ONLY for c in cues)]
+                    if not hits:
+                        continue
+                    # A tie in the latest relevant clause must not resurrect
+                    # an older, conflicting topic.
+                    if len(hits)==1:
+                        replacement = hits[0]
+                    break
+                else:
+                    # Reuse one inference across the composition, never across
+                    # keystrokes, commits or fields. Explicit cues win ties.
+                    if old in options:
+                        if old=='时间' and any(x in before[-8:] for x in
+                                ('规划','安排','预留','抽出','节省','空闲','耗时','时长')):
+                            break
+                        if scores is None:
+                            scores = discourse.predict(earlier)
+                        replacement = discourse.choose(scores, options) or old
+                if replacement != old:
+                    cache = {}
+                    local = stats._boundary(before, old, after, cache)
+                    other = stats._boundary(before, replacement, after, cache)
+                    if local-other < 1.0:
+                        result = result[:start] + replacement + result[end:]
+                break
+        if result != text and all(pair in nn.outputs for pair in zip(result,parts)):
+            return result
+        return None
 
     def technical(self, parts, old, left, seeds):
         """Only consider whole aligned syllables and non-overlapping terms."""

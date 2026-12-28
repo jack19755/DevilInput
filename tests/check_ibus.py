@@ -129,7 +129,11 @@ class Client:
         return not self.preedit and not self.candidates
 
     def editing(self):
-        self.spell("nihaoshijie")
+        self.spell("nihaoshijieabc")
+        for _ in range(3):
+            check(self.key(IBus.KEY_BackSpace), "Cannot return to a shorter spelling")
+        wait_for(lambda: len(self.candidates)>3 and self.candidates[0]=="你好世界",
+                 "Backspacing did not restore the original candidates")
         check(self.candidates[3] == "你好", "Expected a short prefix in slot 4")
         count = len(self.commits)
         check(self.key("4"), "Short prefix not selected")
@@ -298,6 +302,66 @@ class Client:
         self.commit(" ", "重大事件")
         print("PASS  Context, field boundaries, sensitive fields, punctuation, reset and opt-out")
 
+    def cross_sentence(self):
+        def car():
+            self.ic.reset()
+            self.spell("qiche")
+            self.commit(".", "汽车。")
+
+        car()
+        self.spell("qingjianchayixiayouxiang")
+        self.commit(" ", "请检查一下油箱")
+        self.ic.reset()
+        self.spell("qiche")
+        self.commit(" ", "汽车")
+        self.commit(".", "。")
+        self.spell("youxiang")
+        self.commit(" ", "油箱")
+        self.ic.reset()
+        self.spell("taifeng")
+        self.commit(",", "台风，")
+        self.spell("denglu")
+        self.commit(" ", "登陆")
+        for reset in ("blur", "reset", "cursor", "private", "off"):
+            car()
+            if reset == "blur":
+                self.ic.focus_out()
+                self.ic.focus_in()
+            elif reset == "reset":
+                self.ic.reset()
+            elif reset == "cursor":
+                self.key(IBus.KEY_Left)
+            elif reset == "private":
+                self.ic.set_content_type(IBus.InputPurpose.PASSWORD, 0)
+                self.ic.set_content_type(IBus.InputPurpose.FREE_FORM, 0)
+            else:
+                self.ic.property_activate("Context", IBus.PropState.UNCHECKED)
+                self.ic.property_activate("Context", IBus.PropState.CHECKED)
+            self.spell("youxiang")
+            self.commit(" ", "邮箱")
+        self.ic.reset()
+        print("PASS  Cross-sentence topics, punctuation commits and clearing on field changes")
+
+    def discourse_model(self):
+        self.ic.reset()
+        self.spell("tingche")
+        self.commit(".", "停车。")
+        self.spell("jiayou")
+        self.commit(".", "加油。")
+        self.spell("youhao")
+        check(self.candidates[:2]==["油耗","友好"], "Missing cross-sentence prediction")
+        self.ic.property_activate("Disambiguate", IBus.PropState.UNCHECKED)
+        wait_for(lambda: self.candidates and self.candidates[0]=="友好","Cannot disable neural discourse")
+        self.ic.property_activate("Disambiguate", IBus.PropState.CHECKED)
+        wait_for(lambda: self.candidates and self.candidates[0]=="油耗","Cannot restore neural discourse")
+        self.commit("2","友好")
+        self.ic.focus_out()
+        self.ic.focus_in()
+        self.spell("youhao")
+        self.commit(" ","友好")
+        self.ic.reset()
+        print("PASS  Neural two-clause context, live switch, fallback and focus clearing")
+
     def language_model(self):
         # Both final six-character histories are identical. The topic is
         # available only through earlier commits within this same field.
@@ -322,12 +386,16 @@ class Client:
         # Real key events, including switching back while the preedit is live.
         self.ic.reset()
         self.spell("nihaimeishuima")
-        check(self.candidates[:2] == ["你还没睡吗", "你还没水马"], "Neural insertion or fallback absent")
+        # The word graph offers a better statistical alternative as well as
+        # the old reading. Check the live opt-out matches the second key.
+        check(self.candidates[:3] == ["你还没睡吗", "你还没睡马", "你还没水马"],
+              "Neural insertion, statistical fallback or original absent")
+        fallback=self.candidates[1]
         self.ic.property_activate("Neural", IBus.PropState.UNCHECKED)
-        wait_for(lambda: self.candidates and self.candidates[0] == "你还没水马", "Can't disable neural")
+        wait_for(lambda: self.candidates and self.candidates[0] == fallback, "Can't disable neural")
         self.ic.property_activate("Neural", IBus.PropState.CHECKED)
         wait_for(lambda: self.candidates and self.candidates[0] == "你还没睡吗", "Can't enable neural")
-        self.commit("2", "你还没水马")
+        self.commit("2", fallback)
         for raw, expected in [("xiabanyiqichifana","下班一起吃饭啊"),
                               ("nimingtianyoukongma","你明天有空吗"),
                               ("womingtianxiangquxi'an","我明天想去西安")]:
@@ -471,6 +539,8 @@ class Client:
         self.literal_input()
         self.switching_mid_phrase()
         self.contextual()
+        self.cross_sentence()
+        self.discourse_model()
         self.language_model()
         self.neural()
         self.correction()
@@ -520,9 +590,29 @@ def lifetime(bus):
         for key in "shijian":
             obj.do_process_key_event(ord(key), 0, 0)
         check(obj.decoder.has_prefix, "Native prefix not active")
+        check(len(obj.decoder._undo)==3, "Missing prefix snapshots")
         wait_for(lambda: not obj.left and not obj.expiry, "Context timer did not expire")
         check(not obj.decoder.has_prefix, "Native prefix persisted beyond the deadline")
+        check(not obj.decoder._undo and obj.decoder._settings[:2]==('',()),
+              "Old prefix snapshots survived context expiry")
         check(obj.decoder.items[0][0] == "时间", "Stale ranking after expiration")
+        obj._cancel()
+        obj._commit("汽车。", hanzi="汽车", separate=True)
+        deadline = obj.expires_at
+        obj.do_process_key_event(ord("."),0,0)
+        check(obj.expires_at==deadline and obj.breaks==(2,), "Punctuation extended the deadline")
+        for key in "youxiang":
+            obj.do_process_key_event(ord(key),0,0)
+        check(obj.decoder.items[0][0]=="油箱", "Topic missing after punctuation")
+        wait_for(lambda: not obj.left and not obj.expiry, "Topic timer did not expire")
+        check(not obj.breaks and obj.decoder.items[0][0]=="邮箱", "Stale topic after timeout")
+        obj._cancel()
+        obj._commit(sample+"。", hanzi=sample, separate=True)
+        obj._commit("聊天。", hanzi="聊天", separate=True)
+        obj._commit("继续", hanzi="继续")
+        check(obj._context()==("继续",(sample[-28:], "聊天")), "Cross-clause 32-character budget")
+        obj.fixed.append(("看看", "kankan"))
+        check(obj._context()==("继续看看",(sample[-26:], "聊天")), "Selection exceeded context budget")
         obj._cancel()
         for key in "haoed":
             obj.do_process_key_event(ord(key),0,0)
@@ -532,7 +622,11 @@ def lifetime(bus):
         check(not obj.last_edit and not obj.decoder.corrections, "Error data survived focus out")
         for key in "nimingtainyoukognma":
             obj.do_process_key_event(ord(key),0,0)
+        check(obj.decoder._undo and obj.decoder.repair_beam.owner and obj.decoder.pending is None,
+              "Correction did not finish within the active composition")
         obj._pick(0)
+        check(not (obj.decoder._undo or obj.decoder.beam.owner or obj.decoder.repair_beam.owner),
+              "Incremental data survived commit")
         check(obj.left=="你明天有空吗" and not obj.last_edit, "Incorrect adaptive state")
         obj.do_focus_out()
         check(not obj.left and not obj.decoder.multi, "Mixed context survived focus out")
@@ -542,7 +636,7 @@ def lifetime(bus):
         engine.Magic.model.close()
         sys.excepthook = original_hook
     check(not errors, str(errors))
-    check(not obj.expiry and not obj.left and not obj.decoder.instance, "Incomplete teardown")
+    check(not obj.expiry and not obj.left and not obj.decoder.raw and not obj.decoder.page and not obj.decoder._undo, "Incomplete teardown")
     print("PASS  32-character bound, expiry with active preedit and engine teardown")
 
 

@@ -49,12 +49,12 @@ if [[ $action == uninstall ]]; then
     echo '混世魔王已从当前用户移除，系统软件包未改动。'
     exit 0
 fi
-if [[ ! -f context.nn || ! -f language.sqlite || ! -f usage.json ]]; then
-    die '缺少模型或词库。请使用完整 Release 安装包或在源码目录执行 bash install.sh。'
-fi
-packages=(ibus ibus-libpinyin libpinyin-data gir1.2-ibus-1.0 python3-gi
+for asset in dictionary.bin lexical.bin core.json lattice.bin characters.json english.txt ngram.bin \
+             discourse.nn discourse.json context.nn language.sqlite usage.json; do
+    [[ -f $asset && -s $asset ]] || die "缺少或损坏的 2.1.0 文件 $asset。请恢复对应的本地模型文件，详见 MODEL.md。"
+done
+packages=(ibus gir1.2-ibus-1.0 python3-gi
           gsettings-desktop-schemas libopencc1.1 libopencc-data libstdc++6)
-# ibus-libpinyin selects the correct library ABI on the target Ubuntu version.
 need_build=0
 if [[ $arch != amd64 || ! -s hunshi_neural.so ]]; then
     need_build=1
@@ -86,7 +86,7 @@ if ((need_build)); then
     work=$(mktemp -d /tmp/devilinput-native.XXXXXXXX)
     trap 'rm -r -- "$work"' EXIT
     mkdir "$work/app"
-    cp -R neural ibus scripts *.py *.nn *.bin *.json language.sqlite mo.svg COPYING README.md MODEL.md "$work/app/"
+    cp -R neural ibus scripts core *.py *.nn *.bin *.json english.txt language.sqlite mo.svg COPYING README.md MODEL.md "$work/app/"
     cd "$work/app"
     bash neural/build.sh
 fi

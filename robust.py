@@ -81,7 +81,7 @@ class Robust:
                 rows.append((phrase,parts,*values))
         return rows
 
-    def propose(self,raw,left,stats):
+    def prepare(self,raw,left,session=None):
         """Combine the joint log probabilities with backoff and lexical evidence."""
         rows=self.search(raw,left)
         if not rows:
@@ -101,6 +101,21 @@ class Robust:
         if not grouped:
             return []
         short={''.join(p) for _,p in grouped if len(p)<=4}
+        # This half uses the immutable networks only, so it can overlap
+        # libpinyin without touching the caller's SQLite connection or UI.
+        votes={}
+        for k,(_,parts) in enumerate(grouped[:3]):
+            if len(parts)>=4:
+                paths=self.nn.search(parts,left,[w for _,w,_,_ in reading[parts]],
+                                     session=session,top_only=True)
+                if paths:votes[k]=paths[0]
+        return reading,grouped,short,votes
+
+    def propose(self,raw,left,stats,*,prepared=None,session=None):
+        if prepared is None:
+            prepared=self.prepare(raw,left,session)
+        if not prepared:return []
+        reading,grouped,short,votes=prepared
         entries=stats._batch('words',short)
         choices={}
         def offer(score,phrase,py,forced=False):
@@ -111,13 +126,9 @@ class Robust:
             code=''.join(parts)
             for score,phrase,_,_ in reading[parts]:
                 offer(score,phrase,py)
-            if k<3 and len(parts)>=4:
-                # The original full-spelling model can also vote after the
-                # noisy network has selected a plausible alignment.
-                proposals=self.nn.search(parts,left,[w for _,w,_,_ in reading[parts]])
-                if proposals:
-                    other,logp=proposals[0]
-                    offer(best+.8+.44*logp,other,py)
+            if k in votes:
+                other,logp=votes[k]
+                offer(best+.8+.44*logp,other,py)
             for item in entries.get(code) or ():
                 if item[1]!=py:
                     continue
@@ -143,12 +154,7 @@ class Robust:
         # Score the fluency of the best complete phrases. Length centering
         # prevents shorter expressions winning just for using fewer letters.
         ranked=sorted(choices.items(),key=lambda row:-row[1][0])[:8]
-        keys=set()
-        for word,_ in ranked:
-            s=left[-4:]+word
-            for i in range(len(s)-len(word),len(s)):
-                keys.update(s[i-n:i] for n in range(1,min(i,4)+1))
-        cache=stats._batch('lm',keys)
+        cache=stats.prefetch([w for w,_ in ranked],left)
         out=[]
         for word,(score,py,forced) in ranked:
             lm=stats._sentence(word,left,cache)

@@ -10,7 +10,7 @@ from time import perf_counter_ns
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-import lexicon as lx
+from lab import stock as lx
 
 guess_with_prefix = lx.api('guess_sentence_with_prefix', lx.B, lx.P, lx.S)
 predict = lx.api('guess_predicted_candidates', lx.B, lx.P, lx.S)

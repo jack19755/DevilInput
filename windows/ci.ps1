@@ -3,7 +3,12 @@
 param([Parameter(Mandatory=$true)][string]$Dist)
 $ErrorActionPreference = 'Stop'
 $Dist = (Resolve-Path -LiteralPath $Dist).Path
-$stem = 'DevilInput-1.6.0-win-preview.1-x64'
+$stem = 'DevilInput-2.0.0-win-dev.1-x64'
+if (!(Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip"))) {
+    $stem = 'DevilInput-1.7.0-win-dev.1-x64'
+}
+$hasDiscourse = Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip")
+if (!$hasDiscourse) { $stem = 'DevilInput-1.6.0-win-preview.1-x64' }
 $target = Join-Path $env:ProgramFiles 'DevilInput'
 $setup = Join-Path $Dist "$stem-Setup.exe"
 $zip = Join-Path $Dist "$stem-Portable.zip"
@@ -45,7 +50,23 @@ try {
     $bin = Join-Path $testDir "$stem-Portable"
     $com = Join-Path $bin 'DevilInput-ComTest.exe'
     Invoke-TestExe $com @('--removed')
-    Invoke-TestExe (Join-Path $bin 'DevilInput-Check.exe')
+    $check = Join-Path $bin 'DevilInput-Check.exe'
+    if ($hasDiscourse) {
+        Invoke-TestExe $check @('--require-discourse')
+        # Exercise degradation only in the disposable extraction directory.
+        $weights = Join-Path $bin 'discourse.nn'
+        $saved = Join-Path $testDir 'saved-discourse.nn'
+        Move-Item -LiteralPath $weights -Destination $saved
+        try {
+            Invoke-TestExe $check @('--require-fallback')
+            [IO.File]::WriteAllText($weights, 'HSDISC01')
+            Invoke-TestExe $check @('--require-fallback')
+        } finally {
+            [IO.File]::Copy($saved, $weights, $true)
+        }
+    } else {
+        Invoke-TestExe $check
+    }
     Invoke-TestExe $com
     Invoke-TestExe (Join-Path $bin 'DevilInput-Preview.exe') @('--smoke')
     Invoke-TestExe (Join-Path $bin 'DevilInput-TsfTest.exe')
@@ -55,7 +76,8 @@ try {
     try {
         $stage = 'Installed payload parity'
         $installed = @(Get-ChildItem -LiteralPath $target -File)
-        if ($installed.Count -ne 12) { throw 'Incomplete installation' }
+        $expected = if ($hasDiscourse) { 13 } else { 12 }
+        if ($installed.Count -ne $expected) { throw 'Incomplete installation' }
         foreach ($f in $installed) {
             if ((Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $bin $f.Name)).Hash) {
                 throw "Mismatched file $($f.Name)"

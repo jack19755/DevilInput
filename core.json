@@ -1,0 +1,11 @@
+{
+  "format": 3,
+  "sha256": {
+    "dictionary.bin": "fdf39eba168b98f19788c47b2dc1f4e0458f6e98ed08030d49acccdf0d79d6c3",
+    "syllables.json": "0a825bce1f0710188e97df1e55f296e5ac91f079e2598432fab590f08b8f60ac",
+    "lexical.bin": "a577129045854d3de87083e9c275ddf9045eede22d0dc20837eecaca1ef885e2",
+    "lattice.bin": "dfd06ebc1f81d021563cb48951ea2fe75db54093e77151bafceb3e616c042d96",
+    "characters.json": "22152baf850d6c309961c277bb1e0cfb9111746bf778bc58cf45e98d084bd9fe",
+    "english.txt": "05518a83fa558d2f9cb7555ebae10935b4af7ac508d57d61ae49ab4f990aeeac"
+  }
+}

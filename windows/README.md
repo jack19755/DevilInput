@@ -32,24 +32,31 @@
 
 - 词典含 546,407 条去重的字词读音记录。自带 1.6.0 的正反向语言模型、上下文模型和两份纠错权重，模型按需加载。安装及输入都无需联网、下载依赖或重新训练。
 - 仅在内存中保留同一输入框内本输入法刚上屏的最多 32 个汉字用于消歧。20 秒无新提交、失焦、切换模式或取消时清空。系统服务不取回宿主文档的前文，不保存打字日志。应用自身、操作系统及其他键盘的行为由各自设置决定。
-- 本版使用 Windows TSF，候选与预编辑文字显示在独立浮窗中。与 Ubuntu 版共享神经网络权重，切分、词频和部分排序规则有差异。目前输出简体中文。复杂错拼和简拼混用仍可能需要手选，如 `xbyiqichifnba` 的「下班一起吃饭吧」可能在第二位。
+- 本版使用 Windows TSF，候选与预编辑文字显示在独立浮窗中。2.0 开发版与 Ubuntu 共用 C++ 解码器、字词索引和神经网络权重。Ubuntu 2.1 在宿主侧还使用本地词图与独立重排，两端部分候选可能不同。目前输出简体中文。复杂错拼和简拼混用仍可能需要手选，如 `xbyiqichifnba` 的「下班一起吃饭吧」可能在第二位。
 - 系统服务遇到已识别的密码框、只读环境或不允许同步编辑的宿主时会让应用直接处理按键。依赖宿主正确声明输入范围。自动化测试无法覆盖所有编辑器和 Windows 语言栏配置。
 
-## 从源码构建
+## 从源码构建开发版
 
-Ubuntu 主机需要 MinGW-w64 x64 GCC/G++、windres、Python 3 及 Pillow、Noto CJK 字体、Rust 和 `x86_64-pc-windows-gnu` 标准库。构建脚本不安装依赖。可以用环境变量 `RUSTC`、`PYTHON` 和 `CROSS` 指定本机工具链。在对应标签的干净仓库根目录准备模型和固定版雾凇拼音文件。
+当前工作树使用未发布的 `2.0.0-win-dev.1`，上方下载链接仍指向已发布的 `1.6.0-win-preview.1`。开发版可在句号、逗号后继续使用之前已确认的主题线索，当前句的词组优先。两种上下文共用 32 个汉字和原先的 20 秒时限。连续输入标点不会延长时限。
+
+开发版将已训练的跨句模型 `discourse.nn` 一同打包。构建期从仓库根目录 `discourse.json` 读取新增同音组的字词和读音，并核对模型和字音表的摘要。运行时按需从程序同目录读取，文件损坏或缺失时保留规则和原有模型。[2.1.0 模型包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz)已包含此文件和 dictionary.bin，可按[资源恢复说明](../README.md#为源码恢复模型和词库)校验并解压。构建时请将本地训练好的文件放入仓库根目录或 `MODEL_DIR`，也可用 `DISCOURSE_MODEL` 指向该文件。
+
+Ubuntu 主机需要 MinGW-w64 x64 GCC/G++、windres、Python 3 及 Pillow、Noto CJK 字体、Rust 和 `x86_64-pc-windows-gnu` 标准库。构建脚本不安装依赖。可以用环境变量 `RUSTC`、`PYTHON` 和 `CROSS` 指定本机工具链。构建前请在本机准备好权重和字词索引。以下命令可在本地已有完整 2.1 资源的仓库根目录离线执行。
 
 ```bash
-mkdir -p build/windows/rime
-cd build/windows
-curl -fLO https://github.com/jack19755/DevilInput/releases/download/v1.6.0/DevilInput-1.6.0-models.tar.gz
-echo '7194c4b7c641f7bfeedc9cdb9dedff30f26be8a796cb0c6942086e99d6acca27  DevilInput-1.6.0-models.tar.gz' | sha256sum -c -
-tar -xzf DevilInput-1.6.0-models.tar.gz
-for file in base 8105; do
-    curl -fL "https://raw.githubusercontent.com/iDvel/rime-ice/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9/cn_dicts/$file.dict.yaml" -o "rime/$file.dict.yaml"
-done
-cd ../..
-MODEL_DIR=build/windows/DevilInput-1.6.0-models RIME_DIR=build/windows/rime windows/build.sh
+CORE_DICTIONARY="$PWD/dictionary.bin" windows/build.sh
 ```
 
-`windows/lexbuild.py` 核对原词表摘要并生成内存映射索引。输出在 `build/windows/dist`。仅在独立 Windows 测试机执行 `windows/ci.ps1`，它会实际安装和卸载测试版。更多细节见 [registration.md](registration.md)。第三方资料与许可见 [NOTICE.md](../NOTICE.md) 和 [COPYING](../COPYING)。
+也可以设置 `RIME_DIR` 指向含有 `8105.dict.yaml` 和 `base.dict.yaml` 的本地目录，省略 `CORE_DICTIONARY`。此时由 `core/lexbuild.py` 核对固定版雾凇拼音词表摘要并重建索引。Windows TSF 输入法和试打工具均直接编译 `core/decoder.cpp`，使用 `core/topicbuild.py` 生成同音词组。开发版输出目录为 `build/win20/dev-dist`。
+
+仅在独立 Windows 测试机执行 `windows/ci.ps1`，它会实际安装和卸载测试版。更多细节见 [registration.md](registration.md)。第三方资料与许可见 [NOTICE.md](../NOTICE.md) 和 [COPYING](../COPYING)。
+
+## Linux 与 Windows 公共解码器对照
+
+在本机生成可信的 2.0 开发包后，可以运行以下测试。它需要本机已有 g++、Wine 64 位运行时、项目根目录内与压缩包一致的模型及词典。脚本会核对压缩包摘要和 8 个资源文件，临时编译 Linux 探针，用隔离的 Wine 前缀启动压缩包里的 Windows 控制台检查程序，并在结束时清理临时目录。
+
+```bash
+/usr/bin/python3 -IB lab/core_parity.py --self-test --json build/win20/parity.json
+```
+
+对照 26 串合成输入的 345 个按键位置，逐项比较公共解码器给出的前五候选及其消耗的拼音长度。差异会使测试返回非零状态。加上 `--self-test` 后还会检查按键、直接创建 COM 对象以及缺少或损坏跨句模型时的回退行为。Ubuntu 的词图与宿主重排、Windows 的真实注册、候选浮窗和跨应用切换仍需分别验证。

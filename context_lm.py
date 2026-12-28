@@ -89,18 +89,21 @@ class ContextLM:
 
     def rank(self,parts,prefix,rows,phrases):
         incumbent=rows[0][0]
+        # A longer composition has more independent word evidence. Keep
+        # changes costlier for short fragments with several common readings.
+        penalty,lexical=(.32,.10) if len(parts)>=5 else (.42,.075)
         scores=[]
         for word,full,bare in rows:
             changes=sum(a!=b for a,b in zip(incumbent,word))
-            value=.90*full+.10*bare-.42*changes
+            value=.90*full+.10*bare-penalty*changes
             scores.append((value,word))
         base=scores[0][0]
         pool=sorted(scores[1:],reverse=True)[:4]
         if not pool or pool[0][0]<base-2.0:
             return None
-        # Consult the previous bidirectional beam for a small shortlist.
+        # Only these five scores are used. No need to generate a second beam.
         # Limit the contribution from any one corpus.
-        previous=dict(self.nn.search(parts,prefix,[incumbent]+[w for _,w in pool]))
+        previous=dict(self.nn.search(parts,prefix,[incumbent]+[w for _,w in pool],score_only=True))
         cache={}
         old=self.lexical(incumbent,phrases,cache)
         ranked=[]
@@ -108,19 +111,30 @@ class ContextLM:
             gap=value-base
             gap+=.27*min(8,max(-8,previous[word]-previous[incumbent]))
             coverage=self.lexical(word,phrases,cache)-old
-            gap+=.075*min(12,max(-12,coverage))
+            gap+=lexical*min(12,max(-12,coverage))
             ranked.append((gap,word))
         return max(ranked)
 
-    def propose(self,raw,spelling,prefix,seeds,phrases):
+    def propose(self,raw,spelling,prefix,seeds,phrases,*,short_stats=None):
         if not seeds:return None
-        parts=self.nn.align(raw,spelling,seeds[0])
+        short=len(seeds[0])<5
+        if short and (not short_stats or len(seeds[0])<3):return None
+        parts=self.nn.align(raw,spelling,seeds[0],minimum=3)
         if not parts:return None
+        if short:
+            # A short complete composition can be an established word.
+            # Protect explicit terms and readings with local lexical cues.
+            if tuple(parts) in phrases.terms or '号' in seeds[0]:return None
+            for row in short_stats._read('words',''.join(parts)) or ():
+                if row[0]==seeds[0] and (row[3] or short_stats._score(row,prefix,'')[1]>=.85):
+                    return None
         rows=self.search(parts,prefix,seeds)
         if not rows or rows[0][0]!=seeds[0]:return None
         decision=self.rank(parts,prefix,rows,phrases)
         if not decision:return None
         gap,word=decision
+        if short and (gap<2.5 or phrases.weight(word)<phrases.weight(seeds[0])):
+            return None
         if gap<-.45:return None
         # Recheck protected terminology and requests on a new reading.
         if phrases:

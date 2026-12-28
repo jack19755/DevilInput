@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""混世魔王 — GNOME/IBus frontend with an ephemeral libpinyin session."""
+"""混世魔王 — GNOME/IBus frontend for the offline desktop decoder."""
 import signal
 import sys
 
@@ -24,6 +24,8 @@ SHORTCUT = (M.CONTROL_MASK | M.MOD1_MASK | M.MOD4_MASK | M.MOD5_MASK |
 PUNCT = dict(zip(',.?!;:()[]<>', '，。？！；：（）【】《》'))
 PUNCT.update({'\\': '、', '^': '……', '_': '——', '~': '～', '$': '￥'})
 QUOTES = {'"': '“”', "'": '‘’'}
+# Separate clauses without storing punctuation or joining words across it.
+SEPARATORS = frozenset((*PUNCT.values(), *'“”‘’', *',.?!;:'))
 ENTER = (IBus.KEY_Return, IBus.KEY_KP_Enter)
 SHIFT = (IBus.KEY_Shift_L, IBus.KEY_Shift_R)
 
@@ -46,6 +48,7 @@ class Magic(IBus.Engine):
         self.use_disambiguation = True
         self.last_edit = None
         self.left = ''
+        self.breaks = ()
         self.expiry = 0
         self.expires_at = 0
         self.pending_shift = None
@@ -86,7 +89,7 @@ class Magic(IBus.Engine):
              '为全拼短句、同音词和术语调整首选。关闭可比较 1.4 的排序'),
             ('Disambiguate', '辨', '整句同音消歧',
              self.use_disambiguation and can_disambiguate,
-             '结合本次拼音的前后文判断同音字，关闭可恢复 1.5.1 全拼排序'),
+             '结合当前整句和刚完成的短句判断同音词，关闭时保留原来的话题规则'),
             ('Correction', '纠', '拼音容错', self.use_correction and bool(self.model.speller),
              '修正单处错拼，关闭后也会停用多处纠错。回车提交原文'),
             ('Robust', '混', '多处纠错与混合简拼', self.use_robust and bool(can_repair),
@@ -203,6 +206,7 @@ class Magic(IBus.Engine):
 
     def _forget(self):
         self.left = ''
+        self.breaks = ()
         self.last_edit = None
         self.expires_at = 0
         if self.expiry:
@@ -225,25 +229,51 @@ class Magic(IBus.Engine):
             self._forget()
         return self.left
 
-    def _commit(self, string, *, hanzi='', edit=None):
+    def _separate(self):
+        # A punctuation-only commit does not buy another 20 seconds.
+        end = len(self._recent())
+        if end and self.breaks[-1:] != (end,):
+            self.breaks += (end,)
+        self.last_edit = None
+
+    def _commit(self, string, *, hanzi='', edit=None, separate=False):
         # No editor read-back. Accept only confirmed Chinese candidates, never
         # raw keys, pasted text, private fields, punctuation or identifiers.
         prior = self._recent()
+        breaks = self.breaks
         self._forget()
         self._clear()
         if string:
             self.commit_text(text(string))
         if (self.use_context and self.chinese and not self.private and hanzi
                 and all('一' <= ch <= '鿿' for ch in hanzi)):
-            self.left = (prior + hanzi)[-CONTEXT_CHARS:]
+            combined = prior + hanzi
+            trim = max(0, len(combined) - CONTEXT_CHARS)
+            self.left = combined[trim:]
+            self.breaks = tuple(end - trim for end in breaks if end > trim)
             self.last_edit = edit
             self.expires_at = GLib.get_monotonic_time() + CONTEXT_MS * 1000
             self.expiry = GLib.timeout_add(CONTEXT_MS, self._expire)
+            if separate:
+                self._separate()
+
+    def _context(self):
+        if not self.use_context:
+            return '', ()
+        recent = self._recent()
+        fixed = self.source_prefix[-CONTEXT_CHARS:]
+        start = max(0, len(recent) + len(fixed) - CONTEXT_CHARS)
+        earlier = []
+        for end in self.breaks:
+            if end > start:
+                earlier.append(recent[start:end])
+                start = end
+        return recent[start:] + fixed, tuple(earlier)
 
     def _refresh(self):
         self.pos = 0
-        prefix = (self._recent() + self.source_prefix)[-CONTEXT_CHARS:] if self.use_context else ''
-        self.decoder.refresh(self.raw[:DECODE_WINDOW], prefix,
+        prefix, earlier = self._context()
+        self.decoder.refresh(self.raw[:DECODE_WINDOW], prefix, earlier=earlier,
                              context=self.use_context, neural=self.use_neural,
                              correction=self.use_correction, edit_hint=self.last_edit,
                              robust=self.use_robust, refine=self.use_refine,
@@ -327,8 +357,10 @@ class Magic(IBus.Engine):
             # Mixed/compound candidates do not identify a single error type.
             corrected = None if label in self.decoder.multi else self.decoder.corrections.get(label)
             edit = edit_kind(self.raw,corrected.replace(' ','')) if corrected else None
+            separate = punctuation in SEPARATORS
             self._commit(self.decoder.display(source) + punctuation,
-                         hanzi='' if punctuation else source, edit=edit)
+                         hanzi=source if not punctuation or separate else '',
+                         edit=edit, separate=separate)
             return
         self.fixed.append((word, self.raw[:used]))
         self.undo_selection = True
@@ -448,15 +480,13 @@ class Magic(IBus.Engine):
             else:
                 self._pick(self.pos, self._symbol(char))
             return True
+        if self.punct and (char in PUNCT or char in QUOTES) and not (char == '.' and after_number):
+            self._separate()
+            self.commit_text(text(self._symbol(char)))
+            return True
         self._forget()
         if char.isdigit():
             self.decimal = True
-            return False
-        if char == '.' and after_number:
-            return False
-        if self.punct and (char in PUNCT or char in QUOTES):
-            self.commit_text(text(self._symbol(char)))
-            return True
         return False
 
 

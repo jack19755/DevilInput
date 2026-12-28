@@ -252,6 +252,7 @@ class Service final : private Lifetime, public ProcessorEx, public ITfKeyEventSi
     ULONGLONG deadline_=0;
     std::unique_ptr<Engine> engine_;
     Popup popup_;
+    RECT popupAnchor_{};
     friend class Edit;
 
     // No TIMERPROC is posted. Removing the subclass before unloading the DLL
@@ -261,7 +262,11 @@ class Service final : private Lifetime, public ProcessorEx, public ITfKeyEventSi
         if (msg==WM_TIMER && wp==1) {
             if (self->deadline_ && GetTickCount64()>=self->deadline_) {
                 self->stopClock();
-                if (self->engine_) self->engine_->expire();
+                if (self->engine_ && self->engine_->expire()) {
+                    ++self->epoch_; // clicks from the old candidate list are stale
+                    try { self->draw(self->popupAnchor_); }
+                    catch (...) { self->cancel(); }
+                }
             }
             return 0;
         }
@@ -356,6 +361,7 @@ class Service final : private Lifetime, public ProcessorEx, public ITfKeyEventSi
             popup_.hide();
             return;
         }
+        popupAnchor_=rect;
         popup_.show(rect,v.preedit,v.caret,v.page,v.selected,v.pageIndex,v.pageCount,v.hint,
                     [this,epoch=epoch_](int id){click(id,epoch);});
     }
@@ -375,12 +381,13 @@ class Service final : private Lifetime, public ProcessorEx, public ITfKeyEventSi
             engine_->key(input.code,input.shift,input.ctrl,input.alt,input.win,input.caps,input.up,commit);
         if (!used) return S_FALSE;
         if (!commit.empty()) {
+            bool confirmed=commit.front()>=0x3400 && commit.front()<=0x9fff;
             HRESULT write=insert(ctx,ec,commit);
             SecureZeroMemory(commit.data(),commit.size()*sizeof(wchar_t));
             if (FAILED(write)) return write;
             handled=true;
             if (!current(ctx,epoch)) return S_OK;
-            remember();
+            if (confirmed) remember(); // punctuation alone keeps the original deadline
         }
         if (!current(ctx,epoch)) return S_FALSE;
         if (engine_->chinese()!=previous) {

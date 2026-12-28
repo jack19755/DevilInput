@@ -37,6 +37,45 @@ class ShortPhrases(unittest.TestCase):
                     self.first(raw, expected, left)
         self.first('de', '的', '好')
 
+    def test_topic_across_committed_clauses(self):
+        for topic, code, expected in [
+            ('我们在讨论汽车的油耗', 'youxiang', '油箱'),
+            ('汽车需要加油', "you'xiang", '油箱'),
+            ('我打算给你发邮件', 'youxiang', '邮箱'),
+            ('我们说的是汽车', 'qingjianchayixiayouxiang', '请检查一下油箱'),
+            ('家里换了路由器', 'wuxian', '无线'),
+            ('眼睛有点近视', 'shili', '视力'),
+            ('台风即将到达海岸', 'denglu', '登陆'),
+            ('合同约定了最低年限', 'fuwuqi', '服务期'),
+            ('打破了世界纪录', 'jilu', '纪录'),
+            ('他在学习编程', 'biancheng', '编程'),
+        ]:
+            with self.subTest(topic=topic, code=code):
+                self.first(code, expected, earlier=(topic,))
+        self.assertEqual(self.candidates('youxiang', earlier=('汽车',))[:2], ['油箱','邮箱'])
+        self.assertEqual(self.decoder.select(1), ('邮箱',8))
+
+    def test_topic_does_not_override_local_meaning(self):
+        for topic, current, code, expected in [
+            (('手机',), '', 'haode', '好的'),
+            (('重大',), '', 'shijian', '时间'),
+            (('突发事故',), '', 'shijianguole', '时间过了'),
+            (('汽车',), '电子邮件', 'youxiang', '邮箱'),
+            (('汽车',), '', 'youxiangdizhi', '邮箱地址'),
+            (('汽车',), '', 'youxiangzhongdeyoujian', '邮箱中的邮件'),
+            (('台风',), '', 'denglujiemian', '登录界面'),
+            (('台风',), '用户', 'denglu', '登录'),
+            (('汽车', '邮件'), '', 'youxiang', '邮箱'),
+            (('邮件', '汽车'), '', 'youxiang', '油箱'),
+            (('汽', '车'), '', 'youxiang', '邮箱'),
+            (('汽车', '邮件和汽车'), '', 'youxiang', '邮箱'),
+        ]:
+            with self.subTest(topic=topic, current=current, code=code):
+                self.first(code, expected, current, earlier=topic)
+        for modes in (dict(context=False), dict(neural=False), dict(refine=False)):
+            self.assertEqual(self.candidates('youxiang', earlier=('汽车',), **modes),
+                             self.candidates('youxiang', **modes))
+
     def test_identifiers_are_not_acknowledgments(self):
         for raw, expected in [('shoujihaode', '手机号的'), ('bianhaode', '编号的'),
                               ('zhanghaode', '账号的'), ('zhanghaodemima', '账号的密码')]:

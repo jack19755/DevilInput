@@ -31,8 +31,9 @@ wchar_t punctuation(unsigned key,bool shift){
 }
 }
 struct Engine::State {
-    explicit State(wstring path):folder(move(path)){}
+    explicit State(wstring path):folder(move(path)){left.reserve(64);}
     wstring folder,left;
+    size_t remembered=0;
     unique_ptr<Decoder> decoder;
     Clock::time_point time{};
     bool zh=true,pendingShift=false;
@@ -45,6 +46,7 @@ struct Engine::State {
     void forget() noexcept {
         if(!left.empty())SecureZeroMemory(left.data(),left.size()*sizeof(wchar_t));
         left.clear();
+        remembered=0;
     }
     void clear() noexcept {
         fixed.clear();raw.clear();candidates.clear();
@@ -57,16 +59,26 @@ struct Engine::State {
         return s;
     }
     wstring literal() const {return prefix()+wstring(raw.begin(),raw.end());}
-    void finish(wstring& result,wstring text){
+    void finish(wstring& result,wstring text,wchar_t stop=0){
         result=move(text);
-        for(wchar_t c:result){
-            if(c<0x3400||c>0x9fff)forget();
-            else {
-                if(left.size()==32)left.erase(0,1);
+        if(any_of(result.begin(),result.end(),[](wchar_t c){return c<0x3400||c>0x9fff;})){
+            forget(); // literal, identifier or raw pinyin
+        }else if(!result.empty()){
+            for(wchar_t c:result){
+                if(remembered==32){
+                    left.erase(0,left[1]==L'。'?2:1);
+                    --remembered;
+                }
                 left+=c;
+                ++remembered;
             }
+            time=Clock::now();
         }
-        time=Clock::now();
+        if(stop){
+            // Normalize boundaries, never prolong the timer for punctuation alone.
+            if(!left.empty()&&left.back()!=L'。')left+=L'。';
+            result+=stop;
+        }
         clear();
     }
     void display(){
@@ -113,8 +125,12 @@ const View& Engine::view()const noexcept{return state->ui;}
 bool Engine::chinese()const noexcept{return state->zh;}
 void Engine::reset()noexcept{state->clear();state->forget();}
 void Engine::setChinese(bool enabled)noexcept{reset();state->zh=enabled;}
-void Engine::expire()noexcept{
-    if(!state->left.empty()&&Clock::now()-state->time>=chrono::seconds(20))state->forget();
+bool Engine::expire()noexcept{
+    if(state->left.empty()||Clock::now()-state->time<chrono::seconds(20))return false;
+    state->forget();
+    if(state->raw.empty())return false;
+    try{state->refresh();}catch(...){state->clear();}
+    return true;
 }
 bool Engine::wants(unsigned vk,bool shift,bool ctrl,bool alt,bool win,bool caps,bool up)const noexcept{
     if(ctrl||alt||win||caps)return false;
@@ -134,7 +150,8 @@ bool Engine::wants(unsigned vk,bool shift,bool ctrl,bool alt,bool win,bool caps,
     }
 }
 bool Engine::click(int choice,wstring& result){
-    result.clear();expire();
+    result.clear();
+    if(expire())return true; // the click belonged to the expired page
     if(!view().visible)return false;
     if(choice==-1||choice==-2)state->turn(choice==-2);
     else if(choice>=0&&size_t(choice)<view().page.size())
@@ -163,7 +180,7 @@ bool Engine::key(unsigned vk,bool shift,bool ctrl,bool alt,bool win,bool caps,bo
         wstring text=s.literal();
         if(!s.candidates.empty()&&s.candidates[s.index].used==s.raw.size())
             text=s.prefix()+s.candidates[s.index].text;
-        s.finish(result,text+c);
+        s.finish(result,move(text),c);
     }else if((vk>='A'&&vk<='Z')||vk==VK_OEM_7){
         char c=vk==VK_OEM_7?'\'':char(vk-'A'+'a');
         size_t count=s.raw.size();

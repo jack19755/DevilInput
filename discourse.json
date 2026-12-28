@@ -1,0 +1,258 @@
+{
+  "architecture": "clause_cbow_tanh_v1",
+  "hidden": 48,
+  "window": 32,
+  "features": 42000,
+  "pretrain_epochs": 5,
+  "finetune_epochs": 9,
+  "pretrain": {
+    "total": {
+      "records": 1360899,
+      "characters": 19739822,
+      "multiple_spans": 597783,
+      "multiple_sentences": 57027
+    },
+    "sources": {
+      "chat17": {
+        "records": 1023514,
+        "characters": 12697831,
+        "multiple_spans": 437219,
+        "multiple_sentences": 0,
+        "sha256": "1274d58a8267507628b478b10f1850f2cff9696e32351ed0ddcc0df0e5acd7b5"
+      },
+      "assistant17": {
+        "records": 80275,
+        "characters": 2849766,
+        "multiple_spans": 54988,
+        "multiple_sentences": 35214,
+        "sha256": "3abf53f79e21c709cba59650a6a6c02174318e20215f749dc9004b0f46723a6f"
+      },
+      "extra17": {
+        "records": 111314,
+        "characters": 1503731,
+        "multiple_spans": 17779,
+        "multiple_sentences": 448,
+        "sha256": "795cec9490e44d788bc494f47d6a8751cceec3e29e985fe064288b9cdf755b54"
+      },
+      "daily": {
+        "records": 37050,
+        "characters": 793530,
+        "multiple_spans": 32848,
+        "multiple_sentences": 15194,
+        "sha256": "65f4d4fb2d2997db808df24f325d82f0d7cfc7b6e531e7b68600a082ecbf8935"
+      },
+      "tech": {
+        "records": 26196,
+        "characters": 657731,
+        "multiple_spans": 19439,
+        "multiple_sentences": 46,
+        "sha256": "ac51d00f1ccb366d387a0ba58f701dcfcd27fe75cc3281540a021ef39e3b7b88"
+      },
+      "chat": {
+        "records": 27562,
+        "characters": 643201,
+        "multiple_spans": 24106,
+        "multiple_sentences": 4759,
+        "sha256": "d52f343e403c11de45ecad91605aae7dee44cf075c21efc1a60335ca449de77b"
+      },
+      "tatoeba": {
+        "records": 54988,
+        "characters": 594032,
+        "multiple_spans": 11404,
+        "multiple_sentences": 1366,
+        "sha256": "696e404ae3ab68d7d99d7e4394977dc861f751a339b30ecebec7efb764b780b2"
+      }
+    },
+    "sha256": "c68faf7fbf3b267a178e5038e7b66130e917661667764f47168310b27f55777f"
+  },
+  "parameters": {
+    "discourse.nn": "5228866d7ccccd45269919ec90b75ea3a6d9a1bf60b7a2caad4fa32e7f228379",
+    "syllables.json": "0a825bce1f0710188e97df1e55f296e5ac91f079e2598432fab590f08b8f60ac"
+  },
+  "groups": {
+    "deng lu": [
+      "登录",
+      "登陆"
+    ],
+    "you xiang": [
+      "邮箱",
+      "油箱"
+    ],
+    "shi jian": [
+      "时间",
+      "事件",
+      "实践"
+    ],
+    "quan li": [
+      "权力",
+      "权利",
+      "全力"
+    ],
+    "wu xian": [
+      "无线",
+      "无限"
+    ],
+    "gong shi": [
+      "公式",
+      "公示",
+      "共识"
+    ],
+    "jin cheng": [
+      "进程",
+      "进城"
+    ],
+    "pei zhi": [
+      "配置",
+      "配制"
+    ],
+    "bu shu": [
+      "部署",
+      "不熟"
+    ],
+    "jie kou": [
+      "接口",
+      "借口"
+    ],
+    "bian yi": [
+      "编译",
+      "变异"
+    ],
+    "xian cheng": [
+      "线程",
+      "县城",
+      "现成"
+    ],
+    "shi li": [
+      "实例",
+      "视力",
+      "实力"
+    ],
+    "dian ji": [
+      "电机",
+      "点击"
+    ],
+    "hui yi": [
+      "会议",
+      "回忆"
+    ],
+    "xing cheng": [
+      "行程",
+      "形成"
+    ],
+    "zhu yi": [
+      "主意",
+      "主义",
+      "注意"
+    ],
+    "yi jian": [
+      "意见",
+      "一件",
+      "一键"
+    ],
+    "jian yi": [
+      "建议",
+      "简易"
+    ],
+    "fu wu qi": [
+      "服务期",
+      "服务器"
+    ],
+    "fu zhi": [
+      "赋值",
+      "复制"
+    ],
+    "si xin": [
+      "私信",
+      "死心"
+    ],
+    "mei shi": [
+      "美食",
+      "没事"
+    ],
+    "bian cheng": [
+      "编程",
+      "变成"
+    ],
+    "ji lu": [
+      "记录",
+      "纪录"
+    ],
+    "you jian": [
+      "右键",
+      "邮件"
+    ],
+    "you hao": [
+      "油耗",
+      "友好"
+    ]
+  },
+  "words": [
+    "",
+    "一件",
+    "一键",
+    "不熟",
+    "主义",
+    "主意",
+    "事件",
+    "会议",
+    "借口",
+    "全力",
+    "公式",
+    "公示",
+    "共识",
+    "县城",
+    "友好",
+    "变异",
+    "变成",
+    "右键",
+    "回忆",
+    "复制",
+    "实例",
+    "实力",
+    "实践",
+    "建议",
+    "形成",
+    "意见",
+    "接口",
+    "无线",
+    "无限",
+    "时间",
+    "服务器",
+    "服务期",
+    "权利",
+    "权力",
+    "死心",
+    "没事",
+    "油箱",
+    "油耗",
+    "注意",
+    "点击",
+    "现成",
+    "电机",
+    "登录",
+    "登陆",
+    "私信",
+    "简易",
+    "纪录",
+    "线程",
+    "编程",
+    "编译",
+    "美食",
+    "行程",
+    "视力",
+    "记录",
+    "赋值",
+    "进城",
+    "进程",
+    "邮件",
+    "邮箱",
+    "部署",
+    "配制",
+    "配置"
+  ],
+  "rows": 67539,
+  "lessons": 305,
+  "lesson_sha256": "09341dd57443e390d4d78eb422fac36d00348508e4e6765169c30bce4ef61cb1",
+  "rows_sha256": "a5e0dc4f9257491f3762796e60250e3f69ba712ab5807dc3e3ad48b6be53836b",
+  "retained_real_contexts": 11024
+}

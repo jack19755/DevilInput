@@ -1,62 +1,74 @@
-# 混世魔王 1.6.0
+# 混世魔王 2.1.0 · Ubuntu 离线拼音输入法
 
-Ubuntu GNOME 桌面的离线中文拼音输入法，基于 IBus。支持全拼、简拼、同音消歧、多处错拼纠正和简繁切换。首装时可下载发行包和缺少的系统依赖，日常打字完全在本机运行。
+在 Ubuntu GNOME 中使用 IBus 输入中文。全拼、简拼、纠错、上下文排序、生僻字翻页和英文直输都在本机运行。2.1 的安装和运行无需 libpinyin。部分词频和字词表由 Ubuntu 的公开资源离线转换而来。
 
-## Windows x64 预览版
-
-[Windows 安装包与免安装试打工具](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0-win-preview.1) · [安装、操作与构建说明](windows/README.md)。使用 Windows TSF，随包提供词库和模型。预览版尚未签名，部分 Windows 环境会限制加载。
+[下载完整安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-ubuntu.tar.gz) · [模型和词库](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) · [版本说明](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0) · [与 2.0 对照](docs/2.1性能对比.md)
 
 ## Ubuntu 一键安装
 
-在 Ubuntu 的 GNOME 桌面终端中，以普通用户运行下列命令。安装包已带训练好的模型、拼音词库和推断库，无需重新训练。默认安装到当前用户目录，安装完成后重连 IBus，保留之前选中的输入法。
+在 GNOME 桌面的终端以普通用户运行。脚本下载固定版本的完整包，核对 SHA-256 后安装到当前用户目录，重连 IBus 并恢复原输入源。无需重新训练。
 
 ```bash
-wget -qO- https://github.com/jack19755/DevilInput/releases/download/v1.6.0/install.sh | bash
+wget -qO- https://github.com/jack19755/DevilInput/releases/download/v2.1.0/install.sh | bash
 ```
 
-按 **Super + 空格** 切到「混世魔王」。重连会让输入短暂停顿，请先完成正在编辑的拼音。脚本仅在安装缺少的 Ubuntu 依赖时通过 `sudo` 调用 APT，请勿对整个脚本使用 `sudo`。需要先阅读脚本时，可查看 [install.sh](install.sh) 和 [setup.sh](setup.sh)。
+按 **Super + 空格** 切换到「混世魔王」。重连会让输入短暂停顿，请先完成正在编辑的拼音。仅在缺少系统依赖且允许联网时，安装程序会用 `sudo` 调用 APT。请勿对整个脚本使用 `sudo`。可先阅读 [install.sh](install.sh) 和 [setup.sh](setup.sh)。
 
-### 离线安装和卸载
+### 离线安装
 
-从 [v1.6.0 发布页](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0) 下载下列文件。GitHub 自动生成的 Source code 包不包含模型。
+在有网络的电脑上下载 [v2.1.0 附件](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0)，将完整包和安装脚本复制到目标电脑的同一目录。目标电脑需已装好下列系统依赖。GitHub 自动生成的 Source code 归档不含完整模型。
 
 | 文件 | 用途 |
 | --- | --- |
-| [DevilInput-1.6.0-ubuntu.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/DevilInput-1.6.0-ubuntu.tar.gz) | 完整安装包，普通用户只需这一份 |
-| [DevilInput-1.6.0-models.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/DevilInput-1.6.0-models.tar.gz) | 单独的训练权重、统计词库、字音表及元数据，适合已有同版本源码的开发者 |
-| [install.sh](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/install.sh) | 自动下载并核对完整包的 SHA-256，也可以读取本地归档 |
-| [SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v1.6.0/SHA256SUMS) | 发布附件的 SHA-256 校验值 |
-
-如果已经装好系统依赖，可以把完整包和 SHA256SUMS 放在同一目录，从该目录执行下列命令。只有第一行校验成功才继续解压。
+| [DevilInput-2.1.0-ubuntu.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-ubuntu.tar.gz) | 完整包，含 amd64 推断库、源码、模型、词库和安装程序 |
+| [DevilInput-2.1.0-models.tar.gz](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) | 已训练的神经网络、统计语言模型、读音表、词图、词库及元数据，供同版本源码使用 |
+| [install.sh](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/install.sh) | 联网或离线安装，内置完整包的 SHA-256 |
+| [SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/SHA256SUMS) | 上述三个附件的校验清单 |
 
 ```bash
-sha256sum --check --ignore-missing SHA256SUMS &&
-tar -xzf DevilInput-1.6.0-ubuntu.tar.gz &&
-cd DevilInput-1.6.0 &&
+bash install.sh --offline --check && bash install.sh --offline
+```
+
+只下载完整包和 `SHA256SUMS` 时，可在两个文件所在目录运行以下命令。
+
+```bash
+grep '  DevilInput-2\.1\.0-ubuntu\.tar\.gz$' SHA256SUMS | sha256sum --check --strict &&
+tar -xzf DevilInput-2.1.0-ubuntu.tar.gz &&
+cd DevilInput-2.1.0 &&
 bash setup.sh --offline
 ```
 
-也可把 `install.sh` 和完整安装包放在同一目录，执行 `bash install.sh --offline`。在解压后的目录使用 `bash setup.sh --check` 只运行自检，`bash setup.sh --no-restart` 会在注销并重新登录后生效，`bash setup.sh --uninstall` 可卸载当前用户的输入法，保留系统软件包。离线模式不会运行 APT，缺包时会显示缺少的依赖。
+在解压后的目录中运行 `bash setup.sh --offline --check` 仅自检，`bash setup.sh --offline --no-restart` 在下次登录生效，`bash setup.sh --offline --uninstall` 卸载当前用户的输入法，保留其他输入源和系统软件包。离线模式不调用 APT。
 
 ### 系统要求
 
-- Ubuntu GNOME 桌面及当前用户的 IBus 服务。已在 Ubuntu 24.04 amd64 验证模型加载和键盘输入。Ubuntu 22.04 的 libpinyin 13 和配套词库做过隔离解码测试，其他版本或架构未做完整桌面测试。
-- amd64 随包提供推断库。arm64 会使用 `g++` 在临时目录编译推断库，复用同一套权重。安装时会核对 libpinyin 数据格式，不兼容时会在更改输入源前停止。
-- 依赖包括 `ibus`、`ibus-libpinyin`、`libpinyin-data`、`gir1.2-ibus-1.0`、`python3-gi`、`gsettings-desktop-schemas`、`libopencc1.1`、`libopencc-data` 和 `libstdc++6`。系统拼音数据和共享库由 APT 管理。
+- Ubuntu 22.04 或更高版本的 GNOME 桌面，使用当前用户的 IBus 服务。在 Ubuntu 24.04 amd64 上完成了测试。其他架构和系统版本未经完整桌面验证。
+- amd64 使用随包提供的动态库。arm64 需要本机 `g++` 编译，使用相同权重。
+- 依赖为 `ibus`、`gir1.2-ibus-1.0`、`python3-gi`、`gsettings-desktop-schemas`、`libopencc1.1`、`libopencc-data` 和 `libstdc++6`。
 
-## 从源码准备运行环境
+## 为源码恢复模型和词库
 
-开发者可以从干净的同版本源码目录恢复单独的模型包。把 `DevilInput-1.6.0-models.tar.gz` 和 `SHA256SUMS` 放到源码目录**上一级**，发行附件的清单要与解压后的包内清单分开。然后在源码根目录执行以下命令。脚本会在临时目录编译推断库，复用现成模型。
+在干净的 [v2.1.0 源码](https://github.com/jack19755/DevilInput/tree/v2.1.0) 目录上一级放置 `DevilInput-2.1.0-models.tar.gz` 和发布附件 `SHA256SUMS`。从源码根目录执行以下命令。只解压运行资源，避免把模型包内部的校验清单写入源码根目录。源码编译需要 g++。
 
 ```bash
-(cd .. && sha256sum --check --ignore-missing SHA256SUMS) &&
-tar -xzf ../DevilInput-1.6.0-models.tar.gz --strip-components=1 --wildcards \
-  'DevilInput-1.6.0-models/*.nn' 'DevilInput-1.6.0-models/*.bin' \
-  'DevilInput-1.6.0-models/language.sqlite' 'DevilInput-1.6.0-models/usage.json' &&
-bash setup.sh
+(cd .. && grep '  DevilInput-2\.1\.0-models\.tar\.gz$' SHA256SUMS | sha256sum --check --strict) &&
+tar -xzf ../DevilInput-2.1.0-models.tar.gz --strip-components=1 --wildcards \
+  'DevilInput-2.1.0-models/*.nn' 'DevilInput-2.1.0-models/*.bin' \
+  'DevilInput-2.1.0-models/*.json' 'DevilInput-2.1.0-models/english.txt' \
+  'DevilInput-2.1.0-models/language.sqlite' &&
+bash neural/build.sh &&
+bash setup.sh --check --offline
 ```
 
-来源和许可见 [NOTICE.md](NOTICE.md)。如需自行训练，请从[模型说明](MODEL.md)和[词库重建步骤](docs/1.2评测与重建.md)开始，按版本准备对应的公开数据快照与分区。最新模型见[整句消歧评测与重建](docs/1.6整句消歧评测.md)。
+自检通过后可执行 `bash setup.sh --offline`。来源和许可见 [NOTICE.md](NOTICE.md)。自行重建请看 [MODEL.md](MODEL.md) 和[词库重建步骤](docs/1.2评测与重建.md)。
+
+## Windows x64 预览版
+
+[Windows 安装包与试打工具](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0-win-preview.1) · [Windows 构建和使用说明](windows/README.md)。Windows 使用 TSF，开发版与 Ubuntu 共用 C++ 核心。这次 2.1.0 发布只提供 Ubuntu 安装包。
+
+## 上下文与输入性能
+
+输入法只参考同一输入框内刚由混世魔王提交的最多 32 个汉字，20 秒后或失焦时清空。先打「我想吃火锅。你有什么推荐？」再输入 `meishi`，可以观察首选「美食」。参考 [1.7 跨句评测](docs/1.7跨句模型评测.md)、[1.8 增量解码](docs/1.8性能对比.md)、[2.0 共享核心](docs/2.0性能对比.md)和 [2.1 自研词图](docs/2.1性能对比.md)。
 
 ## 整句同音消歧
 
@@ -150,7 +162,9 @@ bash setup.sh
 
 新版本默认开启。在普通文本框先输入 `yonghu`，按空格提交「用户」，再键入 `denglu`，可观察到「登录」排在「登陆」之前。也可以试试「重大」加 `shijian` 得「事件」。在 GNOME 顶栏输入法菜单中可关闭「上下文排序」。关闭时清空前文，设置仅在当前进程内有效。
 
-引擎只使用自己刚在本输入框提交的连续中文候选及本轮已选的词，合计最多参考 32 个汉字。上一段文字只在内存中保留 20 秒。IBus 通知失焦、重置、进入密码或隐私字段时立即清空。中英文切换、句末标点、空闲时移动光标等也会清空。不读取应用内原有内容、剪贴板或其他键盘输入。焦点及字段类型识别依赖应用发给 IBus 的事件，无法检测未通知的编辑操作。
+当前源码支持跨句排序。先打 `qiche`，直接按句号提交「汽车。」或先按空格再打句号，接着输入 `youxiang`，首选是「油箱」。改打 `youxiangdizhi` 时，首选仍是「邮箱地址」。标点前的文字可提供话题线索，紧邻搭配则在标点处断开。例如「手机。」后的 `haode` 仍是「好的」。
+
+引擎只参考本输入框里刚由本输入法提交的中文候选及本轮已选的词，几句话共用 32 个汉字的限额。前文仅存内存，距上次确认汉字 20 秒后清空。单独输入标点不会延长时间。IBus 通知失焦、重置、进入密码或隐私字段时立即清空。中英文切换、空闲时移动光标或回车等也会清空。不读取应用内原有内容、剪贴板或其他键盘输入。焦点及字段类型识别依赖应用发给 IBus 的事件，无法检测未通知的编辑操作。
 
 输入 `会议` 后再打 `shijian`，当前模型会把「时间」排在「事件」前面。输入「重大」后再打同一串拼音，首选是「事件」。模型也能利用较远的邮件和汽车主题区分「邮箱」和「油箱」。详见[试打示例、模型与来源](MODEL.md)。
 
@@ -158,12 +172,11 @@ bash setup.sh
 
 ## 架构与数据
 
-原输入法为 [IBus 智能拼音](https://github.com/libpinyin/ibus-libpinyin)。本项目为独立的 Python IBus 引擎，由 GNOME 显示候选窗口，直接调用 [libpinyin](https://github.com/libpinyin/libpinyin/blob/2.8.1/src/pinyin.cpp#L299-L411) 进行分词与整句解码。使用本机已有软件包，无需另外下载词库。
+混世魔王是独立的 IBus 引擎。GNOME 显示候选窗口，Python 管理按键、调度和选词，C++17 负责拼音切分、字词检索、词图搜索、神经推断和纠错搜索。
 
-- 系统数据包为 `libpinyin-data`，本机目录为 `/usr/lib/x86_64-linux-gnu/libpinyin/data/`。默认载入表以该目录的 `table.conf` 为准。
-- `gb_char.bin`、`gbk_char.bin` 提供字表，`opengram.bin`、`merged.bin` 提供词表，`bigram.db` 为二元语言模型。通过 `phrase_index.bin` 和 `pinyin_index.bin` 检索。
-- 按照[系统智能拼音的做法](https://github.com/libpinyin/ibus-libpinyin/blob/1.15.7/src/PYLibPinyin.cc#L59-L95)，从本机 `/usr/share/ibus-libpinyin/network.txt` 载入随包提供的流行语。英文原词匹配只读 `/usr/share/ibus-libpinyin/db/english.db`。不调用网络服务。
-- 复用公共数据，不读取或改写原输入法的 `~/.cache/ibus/libpinyin/` 个人数据。引擎初始化时只在临时目录中写入系统词库的版本头，随即清理。没有按键日志、历史学习、云候选或剪贴板读取，不请求周围文本。应用标记为密码、PIN 或私密的输入框直接透传。已提交内容由接收文字的应用处理。
+- 2.1 依赖 IBus、Python 3、PyGObject、GNOME 设置、OpenCC 和 C++ 运行库。amd64 提供编译好的动态库，其他支持的架构需用本机 g++ 编译。系统智能拼音可与本输入法共存。
+- 本地生成的词图、单字表、英文原词和模型在运行时只读。重建公开语料索引所需的开发依赖见 [MODEL.md](MODEL.md)。
+- 不访问旧输入法的个人数据，不保存按键日志，不读剪贴板或应用已有文字。密码、PIN 或私密输入框按 IBus 标记透传。已提交的内容由接收文字的应用处理。
 - 已开启全拼、简拼、拼写纠错及候选分段。个人调频、双拼、表情联想及原版 Lua 扩展没有移植，候选顺序与智能拼音可能不同。顶部菜单切换的模式随引擎进程退出而重置。
 
 ## 管理
@@ -191,4 +204,4 @@ bash setup.sh
 
 用户级安装位置为 `~/.local/share/hunshimowang/`。当前版本的 [IBus 1.5.29](https://github.com/ibus/ibus/blob/1.5.29/src/ibusregistry.c#L228-L262) 需要显式扩展组件搜索路径。安装器通过 `~/.config/systemd/user/org.freedesktop.IBus.session.GNOME.service.d/70-hunshimowang.conf` 将本组件目录追加到原有路径，重建 IBus 引擎注册缓存，并在 GNOME 输入源列表中追加本引擎。卸载仅移除本项目对应的条目和文件。
 
-开发与测试使用本机 `ibus`、`ibus-libpinyin`、`libpinyin15`、`libpinyin-data`、`python3-gi`、`gir1.2-ibus-1.0` 和 OpenCC。程序授权为 GPL-3.0-or-later，见 COPYING。系统软件包按各自许可提供。个人版附带本地统计模型，来源与限制见 MODEL.md。
+开发阶段使用本机 Ubuntu 的公开拼音表构建静态索引。旧版对照实验还需要对应版本的系统 libpinyin，2.1 日常使用无需安装它。程序授权为 GPL-3.0-or-later，见 COPYING。系统软件包按各自许可提供。个人版附带本地统计模型，来源与限制见 MODEL.md。

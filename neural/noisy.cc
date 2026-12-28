@@ -4,6 +4,7 @@
 // directly from noisy letters. No input-dependent state survives a query.
 #include "transducer.hpp"
 #include "speller.hpp"
+#include <unordered_map>
 
 namespace noisy {
 constexpr int WIDTH=24, CAP=16, KEYS=64, LETTERS_PER_SPAN=7;
@@ -28,8 +29,31 @@ struct Answer{
     Tokens ids{};
     float phone=0,text=0;
 };
+
+// A single search often revisits the same network input in both greedy
+// prediction and forced rescoring. The direction and span offsets fix all
+// letter features within that call. Always compare the exact history, too.
+struct Predictions {
+    static constexpr int BITS=7, SIZE=1<<BITS;
+    struct Entry {
+        uint32_t key;
+        Token previous[HISTORY];
+        float initial,final;
+        int best;
+    };
+    std::array<Entry,SIZE> entries;
+    std::array<bool,SIZE> valid{};
+    std::unique_ptr<float[]> logits;
+    // Histories differ across candidates but a letter span in one direction
+    // always contributes the same initial 17 terms, in the same order.
+    struct Prefix { int end=0;Row h; };
+    std::array<Prefix,KEYS*2> spans;
+    int width;
+    explicit Predictions(int w):width(w){}
+};
 struct Decoder {
     Model f,r;
+    int width=0;
     // Keyed by an injective, base-27 encoding of at most seven letters.
     std::unordered_map<uint64_t,std::vector<Span>> index;
     static uint64_t key(View letters){
@@ -38,10 +62,11 @@ struct Decoder {
         return k;
     }
     Decoder(const char* fpath,const char* rpath,const channel::Speller& lm){
-        f.load(fpath,0);r.load(rpath,1);
+        f.load(fpath,0,InputStorage::Packed);r.load(rpath,1,InputStorage::Packed);
         if(f.py!=r.py||f.starts!=r.starts||lm.n!=f.groups)
             throw std::runtime_error("Unmatched model vocabularies");
         for(int i=1;i<f.groups;i++){
+            width=std::max(width,f.starts[i+1]-f.starts[i]);
             const auto& s=f.py[i];
             int trie=0;
             for(char c:s)trie=lm.trie[trie].next[c-'a'];
@@ -109,8 +134,17 @@ struct Decoder {
                 k=k*27+alpha(raw[j]);
                 auto it=index.find(k);
                 if(it==index.end())continue;
-                for(const Span& edge:it->second)
-                    for(const Alignment& prev:states[i])extend(prev,edge,j+1);
+                // Paths are sorted by decreasing score. Both backoff and
+                // trigram values are <= .01, including the final .38-weight
+                // stop. Round the 1.2638 bound up before skipping a suffix.
+                auto& dst=states[j+1];
+                for(const Span& edge:it->second){
+                    float ceiling=1.27f-edge.cost;
+                    for(const Alignment& prev:states[i]){
+                        if(dst.size()==WIDTH && prev.score+ceiling<=dst.back().score)break;
+                        extend(prev,edge,j+1);
+                    }
+                }
             }
             // A transposition spanning two otherwise exact syllables.
             for(int j=i+1;j<len&&j<=i+6;j++){
@@ -142,7 +176,7 @@ struct Decoder {
     }
     // Joint token log probability = log p(initial) + log p(final | initial)
     // + log p(character | reading). The network input is shared by all three.
-    Answer predict(const Model& net,View keys,const Alignment& a,const Token* left,
+    Answer predict(Predictions& cache,const Model& net,View keys,const Alignment& a,const Token* left,
                    const Tokens* forced=nullptr)const{
         bool rev=&net==&r;
         Token history[HISTORY+MAXLEN]{};
@@ -153,17 +187,37 @@ struct Decoder {
             int start=rev?keys.size()-a.cut[i+1]:a.cut[i];
             int end=rev?keys.size()-a.cut[i]:a.cut[i+1];
             auto ptr=history+HISTORY+pos;
-            auto x=features(net.vocab,ptr,keys.substr(start,end-start),keys.substr(end));
-            Row h{};
-            net.activate(x,h);
-            float z[MAXGROUP];
             int p=a.py[i],first=net.initial(p),lo=net.starts[p],hi=net.starts[p+1];
-            net.logp(net.initials(),net.initials()+FIRST,h,z);
-            ans.phone+=z[first];
-            net.logp(net.vocab+net.ranges[first],net.vocab+net.ranges[first+1],h,z);
-            ans.phone+=z[p-net.ranges[first]];
-            net.logp(lo,hi,h,z);
-            int t=forced?(*forced)[i]:lo+(std::max_element(z,z+hi-lo)-z);
+            const uint32_t key=(uint32_t(rev)<<23)|(start<<16)|(end<<9)|p;
+            unsigned slot=((key+ptr[-1]*783u+ptr[-2])*2654435761u)>>(32-Predictions::BITS);
+            auto& entry=cache.entries[slot];
+            float* z=cache.logits.get()+slot*cache.width;
+            if(!cache.valid[slot]||entry.key!=key||!std::equal(ptr-HISTORY,ptr,entry.previous)){
+                auto& span=cache.spans[rev*KEYS+start];
+                if(span.end!=end){
+                    span.end=end;
+                    span.h=Row{};
+                    net.accumulate(spanFeatures(keys.substr(start,end-start),keys.substr(end)),span.h);
+                }
+                Row h=span.h;
+                Features14 x;
+                appendHistory(x,net.vocab,ptr);
+                net.activate(x,h);
+                float branch[MAXGROUP];
+                net.logp(net.initials(),net.initials()+FIRST,h,branch);
+                entry.initial=branch[first];
+                net.logp(net.vocab+net.ranges[first],net.vocab+net.ranges[first+1],h,branch);
+                entry.final=branch[p-net.ranges[first]];
+                net.logp(lo,hi,h,z);
+                entry.best=lo+(std::max_element(z,z+hi-lo)-z);
+                std::copy_n(ptr-HISTORY,HISTORY,entry.previous);
+                entry.key=key;
+                cache.valid[slot]=true;
+            }
+            // Preserve the two sequential additions under -fassociative-math.
+            volatile float phone=ans.phone+entry.initial;
+            ans.phone=phone+entry.final;
+            int t=forced?(*forced)[i]:entry.best;
             *ptr=ans.ids[i]=t;
             ans.text+=z[t-lo];
         }
@@ -175,11 +229,13 @@ struct Decoder {
         for(int i=0;i<HISTORY;i++)if(left[i]>=f.vocab)return -1;
         const auto paths=align(lm,raw);
         const std::string rev(raw.rbegin(),raw.rend());
+        Predictions cache(width);
         int count=0, evaluated=0;
         for(const auto& path:paths){
             if(path.n<2||path.n>MAXLEN||path.n<=path.abbr||(!path.edits&&!path.abbr))continue;
             if(count>=CAP*2||path.score<paths.front().score-11)break;
-            auto a=predict(f,raw,path,left),b=predict(r,rev,path,left);
+            if(!cache.logits)cache.logits.reset(new float[Predictions::SIZE*width]);
+            auto a=predict(cache,f,raw,path,left),b=predict(cache,r,rev,path,left);
             auto emit=[&](const Answer& u,const Answer& v){
                 std::copy(u.ids.begin(),u.ids.end(),ids+count*MAXLEN);
                 float* out=info+count*6;
@@ -190,8 +246,8 @@ struct Decoder {
             };
             if(a.ids==b.ids)emit(a,b);
             else{
-                emit(a,predict(r,rev,path,left,&a.ids));
-                emit(b,predict(f,raw,path,left,&b.ids));
+                emit(a,predict(cache,r,rev,path,left,&a.ids));
+                emit(b,predict(cache,f,raw,path,left,&b.ids));
             }
             if(count>=CAP*2-1||++evaluated>=CAP)break;
         }

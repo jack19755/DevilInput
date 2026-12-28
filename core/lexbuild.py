@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Compile a memory-mappable UTF-16 pinyin index for the Windows text service."""
+"""Compile a memory-mappable UTF-16 pinyin index for both desktop text services."""
 import argparse
 from array import array
 from collections import Counter
@@ -26,7 +26,7 @@ def main():
     cli=argparse.ArgumentParser()
     cli.add_argument('--dictionary',type=Path,default=ROOT.parent/'MoyuIME'/'dictionary')
     cli.add_argument('--models',type=Path,default=ROOT)
-    cli.add_argument('--output',type=Path,default=ROOT/'build/windows/payload')
+    cli.add_argument('--output',type=Path,default=ROOT)
     args=cli.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     if sys.byteorder!='little' or array('I').itemsize!=4:raise RuntimeError('Requires little endian')
@@ -69,7 +69,7 @@ def main():
         w,py=k
         add(w,py,int(630+103*log2(1+uni.get(w,0))))
     # A compact stand-alone reply preference, plus readings needed by the UI.
-    for line in (ROOT/'windows/replies.tsv').read_text().splitlines():
+    for line in (ROOT/'core/replies.tsv').read_text().splitlines():
         if line and not line.startswith('#'):
             w,py=line.split('\t')
             add(w,py,4200)

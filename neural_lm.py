@@ -1,4 +1,4 @@
-"""Offline conditional neural sentence model. All per-input data stays on the stack of a call."""
+"""Offline conditional neural sentence model. The shared model never stores user input."""
 from ctypes import CDLL, POINTER, c_char_p, c_int, c_void_p, c_float, c_uint16
 from hashlib import sha256
 import json
@@ -11,6 +11,32 @@ T = c_uint16
 MAX_BEAM = 7
 LIMIT = 32
 MIN_SENTENCE = 5
+
+
+class _BeamOwner:
+    def __init__(self, model):
+        self.model = model
+        self.ptr = model.native.hs_beam_new()
+
+    def __del__(self):
+        if getattr(self, 'ptr', None):
+            self.model.native.hs_beam_free(self.ptr)
+
+
+class BeamSession:
+    """One composition and one decoding thread. Drop on reset or context change."""
+    def __init__(self):
+        self.owner = None
+
+    def clear(self):
+        # A concurrent clear cannot reclaim a running call's local owner.
+        self.owner = None
+
+    def acquire(self, model):
+        owner = self.owner
+        if owner is None or owner.model is not model:
+            owner = self.owner = _BeamOwner(model)
+        return owner
 
 
 class NeuralLM:
@@ -42,6 +68,14 @@ class NeuralLM:
         self.native.hs_decode.argtypes = (c_void_p,POINTER(T),c_int,POINTER(T),c_int,
                                            POINTER(T),c_int,POINTER(T),POINTER(c_float))
         self.native.hs_decode.restype = c_int
+        self.fast = getattr(self.native, 'hs_decode_ex', None)
+        if self.fast:
+            self.fast.argtypes = (*self.native.hs_decode.argtypes, c_void_p, c_int)
+            self.fast.restype = c_int
+            self.native.hs_beam_new.argtypes = ()
+            self.native.hs_beam_new.restype = c_void_p
+            self.native.hs_beam_free.argtypes = (c_void_p,)
+            self.native.hs_beam_free.restype = None
         sizes = (T*len(groups))(*(len(s) for _,s in groups))
         self.handle = self.native.hs_open(os.fsencode(root/'forward.nn'),os.fsencode(root/'reverse.nn'),
                                           len(groups),sizes)
@@ -81,7 +115,7 @@ class NeuralLM:
             paths=nxt
         return paths.get(len(code))
 
-    def search(self, sounds, prefix, seeds):
+    def search(self, sounds, prefix, seeds, *, session=None, top_only=False, score_only=False):
         n = len(sounds)
         if not 2 <= n <= LIMIT:
             return []
@@ -102,8 +136,14 @@ class NeuralLM:
         slots=count+2*MAX_BEAM
         result=(T*(slots*n))()
         logits=(c_float*(2*slots))()
-        size=self.native.hs_decode(self.handle,(T*5)(*history),n,pys,count,
-                                   (T*max(len(tokens),1))(*tokens),slots,result,logits)
+        args = (self.handle,(T*5)(*history),n,pys,count,
+                (T*max(len(tokens),1))(*tokens),slots,result,logits)
+        if self.fast:
+            owner = session.acquire(self) if session is not None else None
+            mode = 2 if score_only else int(top_only)
+            size = self.fast(*args, owner.ptr if owner else None, mode)
+        else:
+            size = self.native.hs_decode(*args)
         if not 0<=size<=slots:
             return []
         out=[]
@@ -112,7 +152,8 @@ class NeuralLM:
             score=(logits[j*2]+logits[j*2+1])*.5
             if math.isfinite(score):
                 out.append((seq,score))
-        return sorted(out,key=lambda item:-item[1])
+        out.sort(key=lambda item:-item[1])
+        return out[:1] if top_only else out
 
     def other_cuts(self, sounds):
         """Allow at most two local boundary alternatives, preserving every letter."""
@@ -136,14 +177,14 @@ class NeuralLM:
         for _,candidate in sorted(reversed(options),key=lambda o:o[0])[:2]:
             yield candidate
 
-    def propose(self, raw, spelling, prefix, seeds, stats, *, refine=False):
+    def propose(self, raw, spelling, prefix, seeds, stats, *, refine=False, session=None):
         if not seeds or not self.handle:
             return []
         original=seeds[0]
         sounds=self.align(raw,spelling,original)
         if not sounds:
             return []
-        paths=self.search(sounds,prefix,seeds)
+        paths=self.search(sounds,prefix,seeds,session=session)
         if len(paths)<2:
             return []
         # Keep the incumbent even if both neural beams omitted it.
@@ -152,23 +193,28 @@ class NeuralLM:
         if original not in likelihood:
             return []
         shortlist[original]=likelihood[original]
-        if "'" not in raw and paths[0][1] < -.75:
+        spoken_cut=(sounds[-1].endswith('a') and sounds[-1][:-1] in self.syllable)
+        if "'" not in raw and (paths[0][1] < -.75 or spoken_cut):
             for readings in self.other_cuts(sounds):
-                alternative=self.search(readings,prefix,[])
+                alternative=self.search(readings,prefix,[],session=session,top_only=True)
                 if alternative:
                     phrase,score=alternative[0]
                     if phrase not in shortlist:
                         # Final 啊 is especially common in a spoken question.
                         # Retain the larger penalty for interior boundary edits.
-                        penalty=.50 if readings[-1]=='a' and phrase.endswith('啊') else 1.25
+                        spoken=readings[-1]=='a' and phrase.endswith('啊')
+                        penalty=.50 if spoken else 1.25
+                        if (spoken and refine and score>=-.55 and score>paths[0][1]
+                                and readings[:-2]==sounds[:-1] and readings[-2]==sounds[-1][:-1]):
+                            # Re-splitting the final vowel preserves every key.
+                            # Require independent evidence for conversational 啊.
+                            first=paths[0][0]
+                            cache=stats.prefetch((first,phrase),prefix)
+                            if (stats._sentence(phrase,prefix,cache)/len(phrase) >
+                                    stats._sentence(first,prefix,cache)/len(first)+.55):
+                                return [phrase,original]
                         shortlist[phrase]=score-penalty
-        histories=set()
-        for phrase in shortlist:
-            buf=prefix[-4:]+phrase
-            for end in range(len(buf)-len(phrase),len(buf)):
-                for width in range(1,min(4,end)+1):
-                    histories.add(buf[end-width:end])
-        cache=stats._batch('lm', histories)
+        cache=stats.prefetch(shortlist,prefix)
         old_lm=stats._sentence(original,prefix,cache)
         combined=[]
         for phrase, nn_score in shortlist.items():

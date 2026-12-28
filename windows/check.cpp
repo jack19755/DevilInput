@@ -24,8 +24,12 @@ int wmain(int argc,wchar_t** argv) try {
     SetConsoleOutputCP(CP_UTF8);
     {
         Decoder d(dir);
-        d.verify();
-        if(argc>1){
+        bool hasDiscourse=d.verify();
+        if(argc==2&&wstring(argv[1])==L"--require-discourse"){
+            require(hasDiscourse,"Missing or invalid discourse model");
+        }else if(argc==2&&wstring(argv[1])==L"--require-fallback"){
+            require(!hasDiscourse,"Unexpected discourse model");
+        }else if(argc>1){
             for(int i=1;i<argc;i++){
                 wstring arg(argv[i]);size_t pos=arg.find(L':');
                 auto prefix=pos==wstring::npos?wstring():arg.substr(0,pos);
@@ -42,6 +46,15 @@ int wmain(int argc,wchar_t** argv) try {
                     {"zhengliyixia",L"整理一下"}, {"yixia",L"以下",L"十岁"},
                     {"yongyu",L"用语",L"日常"}, {"youxiang",L"油箱",L"汽车"},
                     {"shijian",L"事件",L"重大"},{"shijian",L"时间",L"会议"},
+                    {"youxiang",L"油箱",L"我们在讨论汽车的油耗。"},
+                    {"youxiang",L"邮箱",L"汽车。邮件。"},
+                    {"youxiang",L"邮箱",L"汽车。电子"},
+                    {"youxiang",L"邮箱",L"汽车和邮件。"},
+                    {"youxiang",L"邮箱",L"汽。车。"},
+                    {"youxiangdizhi",L"邮箱地址",L"汽车。"},
+                    {"qingjianchayixiayouxiang",L"请检查一下油箱",L"汽车。"},
+                    {"denglu",L"登陆",L"台风。"},{"denglu",L"登录",L"台风。账号"},
+                    {"shijian",L"时间",L"重大。"},{"haode",L"好的",L"手机。"},
                     {"nihoa",L"你好"},{"zhnegliyixai",L"整理一下"},{"nimingtainyoukognma",L"你明天有空吗"},
                     {"nihaoshijie",L"你好世界"},{"xi'an",L"西安"},{"pysrf",L"拼音输入法"},
                     {"nizaiduozhaoyixierichangyongyudeyangben",L"你再多找一些日常用语的样本"},
@@ -53,8 +66,29 @@ int wmain(int argc,wchar_t** argv) try {
                 return 2;
             }
         }
+        // These readings have no lexical cues. With the same decoder and
+        // dictionary, the earlier utterance can only act through discourse.nn.
+        struct CrossCase { const wchar_t* earlier; const char* code; const wchar_t* learned; const wchar_t* fallback; };
+        for(auto t:{CrossCase{L"新买的跑车明显比老车更费油。","youhao",L"油耗",L"友好"},
+                    {L"我想知道每百公里用多少汽油。平均","youhao",L"油耗",L"友好"},
+                    {L"请用鼠标点选弹出菜单。","youjian",L"右键",L"邮件"},
+                    {L"讨论美味佳肴。","meishi",L"美食",L"没事"}}){
+            auto items=d.lookup(t.code,t.earlier);
+            auto expected=hasDiscourse?t.learned:t.fallback;
+            if(items.empty()||items.front().text!=expected||items.front().used!=strlen(t.code)){
+                cerr<<t.code<<" discourse check expected "<<utf8(expected)<<endl;
+                return 3;
+            }
+        }
+        auto reset=d.lookup("youjian");
+        require(!reset.empty()&&reset.front().text==L"邮件","Cached discourse affected next field");
+        for(size_t n:{30,31}){
+            auto items=d.lookup("youxiang",L"汽车。"+wstring(n,L'好')+L"。");
+            require(!items.empty()&&items.front().text==(n==30?L"油箱":L"邮箱"),"32 Hanzi topic bound");
+        }
         require(d.lookup("").empty()&&d.lookup("42").empty()&&d.lookup(string(97,'a')).empty(),"Boundaries");
-        cout<<"Offline model and context tests passed."<<endl;
+        cout<<"Offline model and context tests passed ("
+            <<(hasDiscourse?"discourse network available":"lexical fallback")<<")."<<endl;
     }
     Engine e(dir);
     wstring result;
@@ -70,6 +104,23 @@ int wmain(int argc,wchar_t** argv) try {
     type("SHOUJI");tap(VK_SPACE);require(result==L"手机","Context seed");
     type("HAODE");tap(VK_SPACE);require(result==L"号的","Context reuse");
     e.reset();type("HAODE");tap(VK_SPACE);require(result==L"好的","Reset on focus");
+    for(auto key:{VK_OEM_PERIOD,VK_OEM_COMMA}){
+        e.reset();
+        type("QICHE");
+        if(key==VK_OEM_PERIOD)tap(VK_SPACE);
+        tap(key);
+        require(result==(key==VK_OEM_PERIOD?L"。":L"汽车，"),"Punctuation commit");
+        tap(VK_OEM_PERIOD);
+        type("YOUXIANG");tap(VK_SPACE);
+        require(result==L"油箱","Context across punctuation");
+        e.reset();
+        type("YOUXIANG");tap(VK_SPACE);
+        require(result==L"邮箱","Topic cleared with focus");
+    }
+    e.reset();
+    type("SHOUJI");tap(VK_OEM_PERIOD);
+    type("HAODE");tap(VK_SPACE);
+    require(result==L"好的","Do not carry an adjacent modifier across sentences");
     type("SHI");require(e.view().pageCount>1,"Paging");
     require(e.click(-2,result)&&e.view().pageIndex==1,"Next page");
     require(e.click(-1,result)&&!e.view().pageIndex,"Previous page");

@@ -358,7 +358,7 @@ struct Preview {
             } else if(HIWORD(wp)==BN_CLICKED)command(LOWORD(wp));
             return 0;
         case WM_TIMER:
-            if(wp==Expiry)engine.expire();
+            if(wp==Expiry && engine.expire())render();
             else if(wp==Restore){ KillTimer(hwnd,Restore);SetWindowTextW(copy,L"复制全文"); }
             return 0;
         case WM_DESTROY:
