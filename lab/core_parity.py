@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -20,10 +21,25 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'lab'))
 from perf18 import typing_cases
 
-DIST=ROOT/'build/win20/dev-dist'
-ARCHIVE='DevilInput-2.0.0-win-dev.1-x64-Portable.zip'
-DATA=('dictionary.bin','spelling.bin','forward.nn','reverse.nn','noisy_fwd.nn',
-      'noisy_rev.nn','context.nn','discourse.nn')
+DIST=ROOT/'build/win21/dist'
+ARCHIVE='DevilInput-2.1.0-x64-Portable.zip'
+
+
+def ubuntu_models():
+    # Pin both test engines to the unmodified Ubuntu release, independently
+    # of the ZIP digest. Neither a stale local model nor a fresh training run
+    # can silently replace an official resource in this comparison.
+    models={}
+    for row in (ROOT/'windows/models.sha256').read_text('ascii').splitlines():
+        match=re.fullmatch(r'([0-9a-f]{64})  ([a-zA-Z0-9_-]+[.](?:nn|bin|json|sqlite|txt))',row)
+        if not match or match[2] in models:
+            raise ValueError('Bad entry in windows/models.sha256')
+        digest,name=match.groups()
+        if sha256((ROOT/name).read_bytes()).hexdigest()!=digest:
+            raise ValueError('Ubuntu workspace resource differs from release: '+name)
+        models[name]=digest
+    if len(models)!=22:raise ValueError('Incomplete Ubuntu model manifest')
+    return models
 
 
 def samples():
@@ -33,7 +49,7 @@ def samples():
             yield (prefix+':' if prefix else '')+code[:i]
 
 
-def unpack(dist, folder, self_test):
+def unpack(dist, folder, self_test, models, linux):
     # A checksum verifies build consistency only. Use your own build.
     archive=dist/ARCHIVE
     digest=sha256(archive.read_bytes()).hexdigest()
@@ -41,11 +57,19 @@ def unpack(dist, folder, self_test):
         raise ValueError('ZIP and SHA256SUMS disagree')
     cli='DevilInput-Check.exe'
     folder.mkdir()
+    linux.mkdir()
+    for name in models:
+        (linux/name).symlink_to(ROOT/name)
+    # Rebuild the native statistics index from the Ubuntu source resources
+    # in isolation, rather than borrowing the binary from the Windows ZIP.
+    subprocess.run([sys.executable,'-IB','core/statbuild.py','--models',linux,
+                    '--output',linux/'desktop.bin'],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
     with ZipFile(archive) as z:
         extra=('DevilInput.dll','DevilInput-ComTest.exe') if self_test else ()
-        for name in (*DATA,cli,*extra):
+        if len(z.namelist())!=len(set(z.namelist())):raise ValueError('Duplicate ZIP entry')
+        for name in (*models,'desktop.bin',cli,*extra):
             data=z.read(archive.stem+'/'+name)
-            if name in DATA and data!=(ROOT/name).read_bytes():
+            if (name in models or name=='desktop.bin') and data!=(linux/name).read_bytes():
                 raise ValueError('Different resource in the two builds: '+name)
             (folder/name).write_bytes(data)
     return folder/cli,digest
@@ -57,7 +81,7 @@ def native_probe(work):
     subprocess.run(['g++','-std=c++17','-O3','-Wall','-Wextra',
                     '-fno-math-errno','-fno-signed-zeros','-fno-trapping-math',
                     '-fassociative-math','-I',work,'lab/core_probe.cc','core/decoder.cpp',
-                    'neural/decode.cc','neural/spelling.cc','neural/noisy.cc','neural/context.cc',
+                    'neural/decode.cc','neural/spelling.cc','neural/noisy.cc','neural/context.cc','neural/ngram.cc',
                     '-o',binary],cwd=ROOT,check=True)
     return binary
 
@@ -71,22 +95,25 @@ def main():
     parser.add_argument('--json',type=Path)
     args=parser.parse_args()
     cases=list(samples())
+    models=ubuntu_models()
     with TemporaryDirectory(prefix='devilinput-parity-') as temp:
         work=Path(temp)
-        cli,digest=unpack(args.dist,work/'中文 试打',args.self_test)
+        resources=work/'linux'
+        cli,digest=unpack(args.dist,work/'中文 试打',args.self_test,models,resources)
+        index_digest=sha256((resources/'desktop.bin').read_bytes()).hexdigest()
         native=native_probe(work)
         env=dict(os.environ)
         for var in ('DISPLAY','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS','IBUS_ADDRESS','IBUS_ADDRESS_FILE'):
             env.pop(var,None)
         env.update(WINEDEBUG='-all',WINEPREFIX=str(work/'wine'),WINEDLLOVERRIDES='mscoree,mshtml=',
                    XDG_RUNTIME_DIR=temp,HOME=temp,LANG='C.UTF-8',LC_ALL='C.UTF-8')
-        def run(argv):
-            output=subprocess.check_output(argv,cwd=ROOT,env=env,timeout=120)
+        def run(argv,cwd=ROOT):
+            output=subprocess.check_output(argv,cwd=cwd,env=env,timeout=120)
             rows=[line.split() for line in output.decode('utf-8').splitlines()]
             if len(rows)!=len(cases) or [line[0] for line in rows]!=cases:
                 raise RuntimeError('Unexpected probe output')
             return [line[1:] for line in rows]
-        linux=run([native,*cases])
+        linux=run([native,*cases],resources)
         try:
             windows=run([args.wine,cli,*cases])
             if args.self_test:
@@ -112,6 +139,7 @@ def main():
     different=[i for i,(a,b) in enumerate(zip(linux,windows)) if a!=b]
     summary=dict(self_test=args.self_test,cases=len(cases),changed_first=first,changed_top5_including_offsets=len(different),
                  first_changed_steps=[i+1 for i in different[:20]],archive_sha256=digest,
+                 verified_ubuntu_resources=len(models),desktop_index_sha256=index_digest,
                  fixture_sha256=sha256('\n'.join(cases).encode()).hexdigest())
     print(json.dumps(summary,ensure_ascii=False))
     if args.json:

@@ -78,8 +78,9 @@ extern "C" void* ngram_open(const char* bytes,size_t len){
     }catch(...){}
     return nullptr;
 }
-extern "C" void ngram_close(Table* model){delete model;}
-extern "C" double ngram_sentence(const Table* model,const wchar_t* left,const wchar_t* text){
+extern "C" void ngram_close(void* model){delete static_cast<Table*>(model);}
+extern "C" double ngram_sentence(const void* handle,const wchar_t* left,const wchar_t* text){
+    auto model=static_cast<const Table*>(handle);
     if(!model||!left||!text)return 0;
     auto key=Table::key(left);
     double sum=0;
@@ -89,8 +90,9 @@ extern "C" double ngram_sentence(const Table* model,const wchar_t* left,const wc
     }
     return sum;
 }
-extern "C" double ngram_boundary(const Table* model,const wchar_t* left,
+extern "C" double ngram_boundary(const void* handle,const wchar_t* left,
                                  const wchar_t* word,const wchar_t* right){
+    auto model=static_cast<const Table*>(handle);
     if(!model||!left||!word||!right)return 0;
     double delta=0;
     if(*left){

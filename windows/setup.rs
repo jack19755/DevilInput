@@ -17,14 +17,29 @@ const DLL: &str = "DevilInput.dll";
 const REQUIRED: &[&str] = &[
     DLL,
     "DevilInput-Preview.exe",
-    "dictionary.bin",
-    "forward.nn",
-    "reverse.nn",
+    "characters.json",
+    "context.json",
     "context.nn",
+    "core.json",
+    "dictionary.bin",
+    "discourse.json",
     "discourse.nn",
+    "english.txt",
+    "forward.nn",
+    "language.sqlite",
+    "lattice.bin",
+    "lexical.bin",
+    "neural.json",
+    "ngram.bin",
+    "noisy.json",
     "noisy_fwd.nn",
     "noisy_rev.nn",
+    "phrase_prior.bin",
+    "reverse.nn",
     "spelling.bin",
+    "syllables.json",
+    "usage.json",
+    "desktop.bin",
     "README.txt",
     "COPYING",
     "NOTICE.md",
@@ -67,7 +82,7 @@ fn message(text: &str, style: u32) -> i32 {
         MessageBoxW(
             null_mut(),
             wide(text).as_ptr(),
-            wide("混世魔王拼音 · Windows x64").as_ptr(),
+            wide("混世魔王拼音 2.1.0 · Windows x64").as_ptr(),
             style,
         )
     }
@@ -150,6 +165,14 @@ fn verify_payload() -> Result<()> {
         let valid = match name {
             DLL | "DevilInput-Preview.exe" => x64_binary(data, name == DLL),
             "dictionary.bin" => data.starts_with(b"DEVILPY1"),
+            "desktop.bin" => data.len() > 136 && data.starts_with(b"DEVSTA21"),
+            "language.sqlite" => data.starts_with(b"SQLite format 3\0"),
+            "lattice.bin" => data.starts_with(b"DVLAT001"),
+            "lexical.bin" => data.starts_with(b"DEVLEX01"),
+            "ngram.bin" => data.starts_with(b"HSMWNG18"),
+            "phrase_prior.bin" => data.starts_with(b"HSMWpri1"),
+            "syllables.json" => data.starts_with(b"["),
+            name if name.ends_with(".json") => data.starts_with(b"{"),
             "spelling.bin" => data.starts_with(b"HSMWspell1"),
             "context.nn" => data.starts_with(b"HM16"),
             "discourse.nn" => data.starts_with(b"HSDISC01"),
@@ -201,7 +224,7 @@ fn checked_files(dir: &Path) -> Result<Vec<File>> {
             .share_mode(SHARE_READ)
             .custom_flags(OPEN_REPARSE_POINT)
             .open(dir.join(name))
-            .map_err(|e| problem(format!("无法打开 {name}。{e}")))?;
+            .map_err(|e| problem(format!("无法打开 {name}。如已安装其他版本，请先用原安装包卸载。{e}")))?;
         let info = file.metadata()?;
         if !info.is_file()
             || info.file_attributes() & REPARSE_POINT != 0

@@ -22,11 +22,15 @@ class Decoder {
     std::shared_ptr<Model> model;
 public:
     explicit Decoder(const std::wstring& folder);
-    explicit Decoder(const std::string& utf8Folder);
+    explicit Decoder(const std::string& utf8Folder,bool priors=true);
     // The Ubuntu adapter can run its own neural reranking on lexical seeds.
-    Page seeds(const std::string& raw) const;
+    Page lexical(const std::string& raw) const;
+    Page graph(const std::string& raw,const std::wstring& prefix) const;
     Page consensus(const std::string& raw,const std::wstring& prefix,const Networks& nets) const;
     std::vector<Choice> lookup(const std::string& raw,const std::wstring& prefix={}) const;
+    // Forget the incremental beam when the composition or field changes.
+    void beginComposition() noexcept;
+    void reset() noexcept;
     // Borrowed by the host's spelling and correction layers until close().
     const void* speller() const noexcept;
     bool verify() const; // checks required weights and reports optional discourse availability

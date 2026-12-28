@@ -1,11 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Use a clean, disposable x64 Windows test runner, never an existing installation.
-param([Parameter(Mandatory=$true)][string]$Dist)
+param(
+    [Parameter(Mandatory=$true)][string]$Dist,
+    [string]$PreviousSetup
+)
 $ErrorActionPreference = 'Stop'
 $Dist = (Resolve-Path -LiteralPath $Dist).Path
-$stem = 'DevilInput-2.0.0-win-dev.1-x64'
-if (!(Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip"))) {
-    $stem = 'DevilInput-1.7.0-win-dev.1-x64'
+$stem = 'DevilInput-2.1.0-x64'
+$current = Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip")
+if (!$current) {
+    if ($PreviousSetup) { throw 'Upgrade verification requires Windows 2.1.0' }
+    $stem = 'DevilInput-2.0.0-win-dev.1-x64'
+    if (!(Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip"))) {
+        $stem = 'DevilInput-1.7.0-win-dev.1-x64'
+    }
 }
 $hasDiscourse = Test-Path -LiteralPath (Join-Path $Dist "$stem-Portable.zip")
 if (!$hasDiscourse) { $stem = 'DevilInput-1.6.0-win-preview.1-x64' }
@@ -14,7 +22,7 @@ $setup = Join-Path $Dist "$stem-Setup.exe"
 $zip = Join-Path $Dist "$stem-Portable.zip"
 $testDir = Join-Path ([IO.Path]::GetTempPath()) ("混世魔王 试打 " + [guid]::NewGuid())
 $stage = 'Checking test runner'
-function Invoke-TestExe([string]$Path, [string[]]$Flags = @()) {
+function Invoke-TestExe([string]$Path, [string[]]$Flags = @(), [int]$ExpectedCode = 0) {
     $label = (Split-Path -Leaf $Path) + ' ' + ($Flags -join ' ')
     Write-Host "Running $label"
     $start = [Diagnostics.ProcessStartInfo]::new()
@@ -32,7 +40,31 @@ function Invoke-TestExe([string]$Path, [string[]]$Flags = @()) {
     }
     $log = ($out.Result + ' ' + $err.Result).Trim()
     if ($log) { Write-Host $log }
-    if ($p.ExitCode -ne 0) { throw "$label returned $($p.ExitCode) $log" }
+    if ($p.ExitCode -ne $ExpectedCode) { throw "$label returned $($p.ExitCode), expected $ExpectedCode $log" }
+}
+function Test-SharedData([string]$Folder) {
+    # SHA-256 of each runtime resource in the released Ubuntu 2.1.0 model pack.
+    $seen = @{}
+    foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'models.sha256')) {
+        if ($line -cnotmatch '^([0-9a-f]{64})  ([a-zA-Z0-9_-]+[.](?:nn|json|txt|sqlite|bin))$') {
+            throw 'Invalid entry in models.sha256'
+        }
+        $name = $Matches[2]
+        if ($seen.ContainsKey($name)) { throw "Duplicate model $name" }
+        $seen[$name] = $Matches[1]
+        $actual = (Get-FileHash -LiteralPath (Join-Path $Folder $name) -Algorithm SHA256).Hash
+        if ($actual -ne $seen[$name]) { throw "Ubuntu model mismatch for $name" }
+    }
+    if ($seen.Count -ne 22) { throw 'Incomplete model manifest' }
+    if ((Get-Item -LiteralPath (Join-Path $Folder 'desktop.bin')).Length -eq 0) {
+        throw 'Empty auxiliary index'
+    }
+    Write-Host 'PASS  All 22 resources match the Ubuntu 2.1.0 release'
+}
+function Get-FileSnapshot([string]$Folder) {
+    foreach ($file in Get-ChildItem -LiteralPath $Folder -Force -File | Sort-Object Name) {
+        "$($file.Name) $((Get-FileHash -LiteralPath $file.FullName).Hash)"
+    }
 }
 try {
     if (!$IsWindows -or ![Environment]::Is64BitProcess) { throw 'Requires PowerShell 7 on Windows x64' }
@@ -48,10 +80,22 @@ try {
     $stage = 'Portable ZIP including non-ASCII paths'
     Expand-Archive -LiteralPath $zip -DestinationPath $testDir
     $bin = Join-Path $testDir "$stem-Portable"
+    if ($current) {
+        $stage = 'Windows package identity and shared Ubuntu model digests'
+        foreach ($path in @($setup, (Join-Path $bin 'DevilInput.dll'), (Join-Path $bin 'DevilInput-Preview.exe'))) {
+            $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+            if ($v.FileMajorPart -ne 2 -or $v.FileMinorPart -ne 1 -or $v.FileBuildPart -ne 0) {
+                throw "Wrong version for $path"
+            }
+        }
+        if (@(Get-ChildItem -LiteralPath $bin -Force -File).Count -ne 31) { throw 'Unexpected ZIP contents' }
+        Test-SharedData $bin
+    }
     $com = Join-Path $bin 'DevilInput-ComTest.exe'
     Invoke-TestExe $com @('--removed')
     $check = Join-Path $bin 'DevilInput-Check.exe'
     if ($hasDiscourse) {
+        $stage = 'Portable keyboard and discourse tests'
         Invoke-TestExe $check @('--require-discourse')
         # Exercise degradation only in the disposable extraction directory.
         $weights = Join-Path $bin 'discourse.nn'
@@ -67,17 +111,44 @@ try {
     } else {
         Invoke-TestExe $check
     }
+    $stage = 'Direct COM, preview GUI and TSF edit-session tests'
     Invoke-TestExe $com
     Invoke-TestExe (Join-Path $bin 'DevilInput-Preview.exe') @('--smoke')
     Invoke-TestExe (Join-Path $bin 'DevilInput-TsfTest.exe')
     $stage = 'Installer payload and registration'
     Invoke-TestExe $setup @('--verify','--quiet')
+    if ($PreviousSetup) {
+        # Never install arbitrary prior payloads on the privileged runner.
+        $stage = 'Upgrade from 1.6.0-win-preview.1 using the original uninstaller'
+        $previous = (Resolve-Path -LiteralPath $PreviousSetup).Path
+        if ((Get-FileHash -LiteralPath $previous).Hash -ne '4e774c61febb235b15c62981c1d582b55757206e80399b9f05ae77d7a61877af') {
+            throw 'Unexpected preview installer'
+        }
+        Invoke-TestExe $previous @('--install','--quiet')
+        try {
+            $before = @(Get-FileSnapshot $target)
+            if ($before.Count -ne 12) { throw 'Incomplete preview installation' }
+            # Refuse to overwrite another version, even with --quiet.
+            Invoke-TestExe $setup @('--install','--quiet') -ExpectedCode 1
+            $after = @(Get-FileSnapshot $target)
+            if (Compare-Object -ReferenceObject $before -DifferenceObject $after) {
+                throw 'Refused upgrade modified the old installation'
+            }
+        } finally {
+            Invoke-TestExe $previous @('--uninstall','--quiet')
+        }
+        Invoke-TestExe $com @('--removed')
+        if (Test-Path -LiteralPath $target) { throw 'Previous version was not removed' }
+        Write-Host 'PASS  Refused in-place overwrite and removed the verified preview'
+    }
+    $stage = 'Installation and registration'
     Invoke-TestExe $setup @('--install','--quiet')
     try {
         $stage = 'Installed payload parity'
-        $installed = @(Get-ChildItem -LiteralPath $target -File)
-        $expected = if ($hasDiscourse) { 13 } else { 12 }
+        $installed = @(Get-ChildItem -LiteralPath $target -File -Force)
+        $expected = if ($current) { 28 } elseif ($hasDiscourse) { 13 } else { 12 }
         if ($installed.Count -ne $expected) { throw 'Incomplete installation' }
+        if ($current) { Test-SharedData $target }
         foreach ($f in $installed) {
             if ((Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $bin $f.Name)).Hash) {
                 throw "Mismatched file $($f.Name)"
@@ -104,7 +175,7 @@ try {
     $stage = 'Cleanup'
     Invoke-TestExe $com @('--removed')
     if (Test-Path -LiteralPath $target) { throw 'Installation folder still exists' }
-    Write-Host 'PASS  Windows x64 offline IME preview'
+    Write-Host "PASS  Windows x64 offline IME $stem"
 } catch {
     $msg = ("$stage - " + $_.Exception.Message) -replace '[\r\n]+',' '
     Write-Host "::error::$msg"

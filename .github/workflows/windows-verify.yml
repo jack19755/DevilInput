@@ -1,0 +1,38 @@
+name: Windows x64 2.1.0 release verification
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch the release and the previous installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v2.1.0-win --dir dist
+          if ($LASTEXITCODE) { throw 'Failed to obtain Windows 2.1.0' }
+          gh release download v1.6.0-win-preview.1 --pattern '*-Setup.exe' --dir previous
+          if ($LASTEXITCODE) { throw 'Failed to obtain the prior installer' }
+      - name: Prepare Simplified Chinese on this disposable runner
+        shell: powershell
+        run: |
+          $list = Get-WinUserLanguageList
+          if ($list.LanguageTag -notcontains 'zh-CN' -and $list.LanguageTag -notcontains 'zh-Hans-CN') {
+              $list.Add("zh-CN") | Out-Null
+              Set-WinUserLanguageList -LanguageList $list -Force
+          }
+          $after = Get-WinUserLanguageList
+          if ($after.LanguageTag -notcontains 'zh-CN' -and $after.LanguageTag -notcontains 'zh-Hans-CN') {
+              throw "Simplified Chinese is missing"
+          }
+      - name: Test full and abbreviated pinyin, model parity, upgrade, TSF and removal
+        shell: pwsh
+        run: >-
+          ./windows/ci.ps1 -Dist ./dist
+          -PreviousSetup ./previous/DevilInput-1.6.0-win-preview.1-x64-Setup.exe

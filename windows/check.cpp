@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
+#include <algorithm>
 #include <iostream>
+#include <set>
 #include <stdexcept>
 #include "engine.hpp"
 #include "decoder.hpp"
@@ -57,6 +59,10 @@ int wmain(int argc,wchar_t** argv) try {
                     {"shijian",L"时间",L"重大。"},{"haode",L"好的",L"手机。"},
                     {"nihoa",L"你好"},{"zhnegliyixai",L"整理一下"},{"nimingtainyoukognma",L"你明天有空吗"},
                     {"nihaoshijie",L"你好世界"},{"xi'an",L"西安"},{"pysrf",L"拼音输入法"},
+                    {"shoujihaode",L"手机号的"},{"wodehaoma",L"我的号码"},
+                    {"xbyiqichifnba",L"下班一起吃饭吧"},{"qingjcyixiadaima",L"请检查一下代码"},
+                    {"wmkyy",L"我们可以用"},{"woxiangqubeijing",L"我想去北京"},
+                    {"qingbangwogaiyixiazheduandaima",L"请帮我改一下这段代码"},
                     {"nizaiduozhaoyixierichangyongyudeyangben",L"你再多找一些日常用语的样本"},
                     {"nikankanwoshibushidacuozile",L"你看看我是不是打错字了"}}){
             auto items=d.lookup(t.code,t.left);
@@ -66,6 +72,17 @@ int wmain(int argc,wchar_t** argv) try {
                 return 2;
             }
         }
+        auto shi=d.lookup("shi");
+        set<wstring> singles;
+        for(const auto& item:shi){
+            if(item.used==3 && item.text.size()==1)singles.insert(item.text);
+        }
+        require(singles.size()>=200 && singles.count(L"䶡"),"Missing extended single-character table");
+        auto parts=d.lookup("nihaoshijie");
+        require(any_of(parts.begin(),parts.end(),[](const auto& c){
+            return c.text==L"你好" && c.used==5;
+        }),"Partial selection did not preserve the first two syllables");
+        cout<<"Shared word graph, mixed initials, partial selection and deep paging passed."<<endl;
         // These readings have no lexical cues. With the same decoder and
         // dictionary, the earlier utterance can only act through discourse.nn.
         struct CrossCase { const wchar_t* earlier; const char* code; const wchar_t* learned; const wchar_t* fallback; };
@@ -100,6 +117,22 @@ int wmain(int argc,wchar_t** argv) try {
     auto type=[&](const string& keys){for(char c:keys)tap(c);};
     type("NIHAO");tap(VK_LEFT);tap(VK_BACK);tap('A');tap(VK_END);tap('1');
     require(result==L"你好"&&!e.view().visible,"Edit and select");
+    e.reset();type("NIHAOSHIJIE");
+    const auto& page=e.view().page;
+    auto first=find(page.begin(),page.end(),L"你好");
+    require(first!=page.end(),"No first-page partial selection");
+    tap('1'+unsigned(first-page.begin()));
+    require(result.empty()&&e.view().visible&&e.view().preedit==L"你好shijie","Remainder after partial selection");
+    tap(VK_SPACE);require(result==L"你好世界","Partial selection final commit");
+    e.reset();type("WMKYY");tap(VK_SPACE);
+    require(result==L"我们可以用","Word graph keyboard input");
+    e.reset();type("SHI");
+    require(e.view().pageCount>=40,"Deep candidate paging");
+    for(int i=0;i<39;i++)tap(VK_NEXT);
+    require(e.view().pageIndex==39&&e.view().page.size()==5,"Missing page 40");
+    auto rare=e.view().page[4];
+    tap('5');require(result==rare&&!e.view().visible,"Select 200th candidate");
+    e.reset();
     type("IPV");tap('4');require(result==L"ipv4","IPv4 input");
     type("SHOUJI");tap(VK_SPACE);require(result==L"手机","Context seed");
     type("HAODE");tap(VK_SPACE);require(result==L"号的","Context reuse");

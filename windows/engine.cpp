@@ -45,10 +45,12 @@ struct Engine::State {
 
     void forget() noexcept {
         if(!left.empty())SecureZeroMemory(left.data(),left.size()*sizeof(wchar_t));
+        if(decoder)decoder->reset();
         left.clear();
         remembered=0;
     }
     void clear() noexcept {
+        if(decoder)decoder->reset();
         fixed.clear();raw.clear();candidates.clear();
         caret=index=0;
         ui={};pendingShift=false;
@@ -92,11 +94,12 @@ struct Engine::State {
         ui.hint.clear();
         if(!candidates.empty())ui.hint=candidates[index].hint;
         for(size_t i=index-index%kPage;i<min(index-index%kPage+kPage,candidates.size());i++)
-            ui.page.push_back(candidates[i].text);
+            ui.page.push_back(candidates[i].text+(candidates[i].hint==L"分段"?L"〔分段〕":L""));
     }
     void refresh(){
         if(raw.empty()){clear();return;}
         if(!decoder)decoder=make_unique<Decoder>(folder);
+        decoder->beginComposition();
         candidates=decoder->lookup(raw,left+prefix());
         index=0;
         display();
@@ -106,6 +109,7 @@ struct Engine::State {
         const auto& item=candidates[pos];
         if(item.used>=raw.size())finish(result,prefix()+item.text);
         else {
+            decoder->reset();
             fixed.emplace_back(item.text,raw.substr(0,item.used));
             raw.erase(0,item.used);
             caret=raw.size();
@@ -192,7 +196,8 @@ bool Engine::key(unsigned vk,bool shift,bool ctrl,bool alt,bool win,bool caps,bo
         }
     }else if(isNumber(vk)){
         unsigned n=vk>=VK_NUMPAD0?vk-VK_NUMPAD0:vk-'0';
-        bool literal=s.raw=="ipv"||s.raw=="python"||s.raw=="utf"||s.raw=="win"||
+        bool literal=(!s.candidates.empty()&&s.candidates.front().text==wstring(s.raw.begin(),s.raw.end()))||
+                     s.raw=="ipv"||s.raw=="python"||s.raw=="utf"||s.raw=="win"||
                      s.raw=="http"||s.raw=="usb"||s.raw=="sha"||s.raw=="mp";
         if(!literal&&n&&n<=s.ui.page.size())return click(int(n-1),result);
         s.finish(result,s.literal()+wchar_t(L'0'+n));

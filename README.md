@@ -1,8 +1,10 @@
-# 混世魔王 2.1.0 · Ubuntu 离线拼音输入法
+# 混世魔王 2.1.0 · Ubuntu 与 Windows 离线拼音输入法
 
-在 Ubuntu GNOME 中使用 IBus 输入中文。全拼、简拼、纠错、上下文排序、生僻字翻页和英文直输都在本机运行。2.1 的安装和运行无需 libpinyin。部分词频和字词表由 Ubuntu 的公开资源离线转换而来。
+[Windows x64 安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Setup.exe) · [Windows 安装与升级](windows/README.md) · [Ubuntu 一键安装](#ubuntu-一键安装)
 
-[下载完整安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-ubuntu.tar.gz) · [模型和词库](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) · [版本说明](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0) · [与 2.0 对照](docs/2.1性能对比.md)
+Ubuntu 使用 IBus，Windows 使用 TSF。全拼、简拼、纠错、上下文排序、生僻字翻页和英文直输都在本机运行。2.1 的安装和运行无需 libpinyin。部分词频和字词表由 Ubuntu 的公开资源离线转换而来。
+
+[Ubuntu 完整安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-ubuntu.tar.gz) · [模型和词库](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) · [版本说明](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0) · [与 2.0 对照](docs/2.1性能对比.md)
 
 ## Ubuntu 一键安装
 
@@ -62,9 +64,11 @@ bash setup.sh --check --offline
 
 自检通过后可执行 `bash setup.sh --offline`。来源和许可见 [NOTICE.md](NOTICE.md)。自行重建请看 [MODEL.md](MODEL.md) 和[词库重建步骤](docs/1.2评测与重建.md)。
 
-## Windows x64 预览版
+## Windows x64 2.1.0
 
-[Windows 安装包与试打工具](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0-win-preview.1) · [Windows 构建和使用说明](windows/README.md)。Windows 使用 TSF，开发版与 Ubuntu 共用 C++ 核心。这次 2.1.0 发布只提供 Ubuntu 安装包。
+[Windows 发布页](https://github.com/jack19755/DevilInput/releases/tag/v2.1.0-win) · [单文件安装器](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Setup.exe) · [免安装试打包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Portable.zip) · [安装、卸载与构建](windows/README.md)
+
+使用相同的 C++ 解码核心和 Ubuntu 2.1.0 的 22 个模型与词库资源，运行时无需 Python。使用旧预览版时请先用原安装器卸载。安装后按 **Win + 空格** 切换。安装包尚未进行 Authenticode 签名，部分 Windows 策略可能限制加载。
 
 ## 上下文与输入性能
 

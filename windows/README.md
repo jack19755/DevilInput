@@ -1,6 +1,8 @@
-# 混世魔王拼音 · Windows x64 预览版
+# 混世魔王拼音 2.1.0 · Windows x64
 
-[下载 1.6.0-win-preview.1](https://github.com/jack19755/DevilInput/releases/tag/v1.6.0-win-preview.1) · [对应源码](https://github.com/jack19755/DevilInput/tree/v1.6.0-win-preview.1/windows) · [注册范围和卸载说明](registration.md)
+[安装包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Setup.exe) · [免安装试打包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/DevilInput-2.1.0-x64-Portable.zip) · [SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v2.1.0-win/SHA256SUMS) · [源码](https://github.com/jack19755/DevilInput/tree/v2.1.0-win) · [注册与卸载](registration.md)
+
+两种包均含全部模型和词库，不需要联网、Python 或重新训练。已安装旧版时，请先切换到其他输入法，关闭正在使用的程序，用原安装器卸载，再安装 2.1.0。[旧预览版安装器](https://github.com/jack19755/DevilInput/releases/download/v1.6.0-win-preview.1/DevilInput-1.6.0-win-preview.1-x64-Setup.exe)仅用于原版的安装和卸载。
 
 适用于 Windows 10、11 的 x64 桌面程序。本版尚未使用 Authenticode 签名。微软的[第三方输入法要求](https://learn.microsoft.com/en-us/windows/apps/develop/input/input-method-editors#requirements-for-imes)包括数字签名，Windows 或组织策略可能阻止运行或加载。请保留系统安全设置。当前未提供 32 位、原生 ARM64、安全桌面和商店应用支持。
 
@@ -30,33 +32,29 @@
 
 ## 本地推断与限制
 
-- 词典含 546,407 条去重的字词读音记录。自带 1.6.0 的正反向语言模型、上下文模型和两份纠错权重，模型按需加载。安装及输入都无需联网、下载依赖或重新训练。
+- 与 Ubuntu 2.1.0 共用 22 份模型、索引、字词表及配套文件，构建时逐项核对 SHA-256。新增词图搜索、常用词序、深翻页字表、上下文消歧和跨句模型。比如先提交「汽车。」，再输入 `youxiang`，首选为「油箱」。
 - 仅在内存中保留同一输入框内本输入法刚上屏的最多 32 个汉字用于消歧。20 秒无新提交、失焦、切换模式或取消时清空。系统服务不取回宿主文档的前文，不保存打字日志。应用自身、操作系统及其他键盘的行为由各自设置决定。
-- 本版使用 Windows TSF，候选与预编辑文字显示在独立浮窗中。2.0 开发版与 Ubuntu 共用 C++ 解码器、字词索引和神经网络权重。Ubuntu 2.1 在宿主侧还使用本地词图与独立重排，两端部分候选可能不同。目前输出简体中文。复杂错拼和简拼混用仍可能需要手选，如 `xbyiqichifnba` 的「下班一起吃饭吧」可能在第二位。
+- 本版使用 Windows TSF，候选与预编辑文字显示在独立浮窗中。两端都编译 `core/decoder.cpp`、`core/word_search.hpp` 和相同的神经推断源码。Windows 使用原生 C++ 完成候选重排，Ubuntu 的 IBus 前端还使用 Python 进行调度和重排，部分候选次序会有差别。Windows 输出简体中文。
 - 系统服务遇到已识别的密码框、只读环境或不允许同步编辑的宿主时会让应用直接处理按键。依赖宿主正确声明输入范围。自动化测试无法覆盖所有编辑器和 Windows 语言栏配置。
 
-## 从源码构建开发版
+## 构建与验证
 
-当前工作树使用未发布的 `2.0.0-win-dev.1`，上方下载链接仍指向已发布的 `1.6.0-win-preview.1`。开发版可在句号、逗号后继续使用之前已确认的主题线索，当前句的词组优先。两种上下文共用 32 个汉字和原先的 20 秒时限。连续输入标点不会延长时限。
+从 [Ubuntu 2.1.0 的模型和词库包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz) 恢复数据，或将 `MODEL_DIR` 指向已校验的解压目录。模型清单见 `windows/models.sha256`。构建脚本将 `language.sqlite` 的词语及上下文统计、`usage.json`、`characters.json` 和 `english.txt` 转成额外的只读查询索引 `desktop.bin`。不需要新权重或二次训练。
 
-开发版将已训练的跨句模型 `discourse.nn` 一同打包。构建期从仓库根目录 `discourse.json` 读取新增同音组的字词和读音，并核对模型和字音表的摘要。运行时按需从程序同目录读取，文件损坏或缺失时保留规则和原有模型。[2.1.0 模型包](https://github.com/jack19755/DevilInput/releases/download/v2.1.0/DevilInput-2.1.0-models.tar.gz)已包含此文件和 dictionary.bin，可按[资源恢复说明](../README.md#为源码恢复模型和词库)校验并解压。构建时请将本地训练好的文件放入仓库根目录或 `MODEL_DIR`，也可用 `DISCOURSE_MODEL` 指向该文件。
-
-Ubuntu 主机需要 MinGW-w64 x64 GCC/G++、windres、Python 3 及 Pillow、Noto CJK 字体、Rust 和 `x86_64-pc-windows-gnu` 标准库。构建脚本不安装依赖。可以用环境变量 `RUSTC`、`PYTHON` 和 `CROSS` 指定本机工具链。构建前请在本机准备好权重和字词索引。以下命令可在本地已有完整 2.1 资源的仓库根目录离线执行。
+Ubuntu 构建主机需要 MinGW-w64 x64 GCC/G++、windres、Python 3、Pillow、Noto CJK 字体、Rust 和 `x86_64-pc-windows-gnu` 标准库。脚本不安装依赖。可以通过 `RUSTC`、`PYTHON`、`CROSS` 指定现有工具链。在项目根目录运行以下命令。前两条用于校验已放在源码根目录的资源和交叉编译，最后一条用于检查本地产物。
 
 ```bash
-CORE_DICTIONARY="$PWD/dictionary.bin" windows/build.sh
+sha256sum --check windows/models.sha256
+bash windows/build.sh
+(cd build/win21/dist && sha256sum --check SHA256SUMS)
 ```
 
-也可以设置 `RIME_DIR` 指向含有 `8105.dict.yaml` 和 `base.dict.yaml` 的本地目录，省略 `CORE_DICTIONARY`。此时由 `core/lexbuild.py` 核对固定版雾凇拼音词表摘要并重建索引。Windows TSF 输入法和试打工具均直接编译 `core/decoder.cpp`，使用 `core/topicbuild.py` 生成同音词组。开发版输出目录为 `build/win20/dev-dist`。
+输出包括 `DevilInput-2.1.0-x64-Setup.exe`、`DevilInput-2.1.0-x64-Portable.zip` 和 `SHA256SUMS`。安装器中有 28 个文件，试打包另有 3 个自测工具。
 
-仅在独立 Windows 测试机执行 `windows/ci.ps1`，它会实际安装和卸载测试版。更多细节见 [registration.md](registration.md)。第三方资料与许可见 [NOTICE.md](../NOTICE.md) 和 [COPYING](../COPYING)。
-
-## Linux 与 Windows 公共解码器对照
-
-在本机生成可信的 2.0 开发包后，可以运行以下测试。它需要本机已有 g++、Wine 64 位运行时、项目根目录内与压缩包一致的模型及词典。脚本会核对压缩包摘要和 8 个资源文件，临时编译 Linux 探针，用隔离的 Wine 前缀启动压缩包里的 Windows 控制台检查程序，并在结束时清理临时目录。
+安装好本机 g++ 和 Wine 64 位运行时后，可对信任的本地构建执行以下命令。脚本复核 22 个资源，独立重建辅助索引，分别运行 Linux 和 Windows 版的 C++ 解码器，比较 345 个合成输入状态的前五候选和拼音消耗长度。它还测试键盘处理、直接加载 COM 和跨句模型缺失或损坏后的降级。
 
 ```bash
-/usr/bin/python3 -IB lab/core_parity.py --self-test --json build/win20/parity.json
+/usr/bin/python3 -IB lab/core_parity.py --self-test --json build/win21/parity.json
 ```
 
-对照 26 串合成输入的 345 个按键位置，逐项比较公共解码器给出的前五候选及其消耗的拼音长度。差异会使测试返回非零状态。加上 `--self-test` 后还会检查按键、直接创建 COM 对象以及缺少或损坏跨句模型时的回退行为。Ubuntu 的词图与宿主重排、Windows 的真实注册、候选浮窗和跨应用切换仍需分别验证。
+原生 Windows CI 使用一次性 Windows Server 2022 x64 环境。它另行测试简体中文语言配置、安装器、旧版卸载后升级、实际 TSF 编辑会话、COM 注册、输入法激活、重复注册和卸载。发布后可以手动运行 `.github/workflows/windows-verify.yml` 复核。请勿在日常使用的电脑上运行 CI 安装测试。
