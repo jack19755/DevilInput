@@ -1,6 +1,10 @@
-# 混世魔王 2.2.0 · Ubuntu 与 Windows 共享离线核心
+# 混世魔王 2.2.0 · Android、Ubuntu 与 Windows 离线拼音输入法
 
-Ubuntu 使用 IBus，Windows 使用 TSF。两端共用 C++17 解码器，候选排序、整句输入、简拼、拼写纠错和跨句消歧都在本机运行。无需重新训练或安装 libpinyin。详见 [2.2 与 2.1 对照](docs/2.2性能对比.md) 和[模型与词库来源](NOTICE.md)。
+Android 提供九宫格拼音键盘，Ubuntu 使用 IBus，Windows 使用 TSF。三端共用 C++17 解码器，候选排序、整句输入、简拼、拼写纠错和跨句消歧都在本机运行。无需重新训练或安装 libpinyin。详见 [2.2 与 2.1 对照](docs/2.2性能对比.md) 和[模型与词库来源](NOTICE.md)。
+
+**[手机下载 Android 试用版 APK（51.5 MiB）](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-Android.apk)** · [安装、试打与源码](android/README.md)
+
+支持 Android 7.0 及以上的 ARM64 和 x86-64 系统。安装后打开「混世魔王」，依次启用并选择键盘。试打区输入 `64426`，按空格上屏「你好」。APK 内含完整词库和模型，未申请联网权限。
 
 [2.2.0 正式发布页](https://github.com/jack19755/DevilInput/releases/tag/v2.2.0) · [Ubuntu 一键安装](#ubuntu-一键安装) · [Windows 安装与升级](windows/README.md)
 
@@ -9,7 +13,7 @@ Ubuntu 使用 IBus，Windows 使用 TSF。两端共用 C++17 解码器，候选�
 | Ubuntu GNOME | [Ubuntu 完整包](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-ubuntu.tar.gz) | [Ubuntu amd64 试打](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-ubuntu-portable.tar.gz) |
 | Windows x64 | [Windows 安装器](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-x64-Setup.exe) | [Windows 试打](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-x64-Portable.zip) |
 
-所有安装包和试打包都带有完整模型与词库。开发者可单独下载 [模型与词库包](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-models.tar.gz)。[SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/SHA256SUMS) 包含上述五个文件和 [Ubuntu 安装脚本](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/install.sh) 的校验值。
+所有安装包和试打包都带有完整模型与词库。开发者可单独下载 [模型与词库包](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/DevilInput-2.2.0-models.tar.gz)。[SHA256SUMS](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/SHA256SUMS) 包含两个桌面平台的四个安装与试打包、模型与词库包和 [Ubuntu 安装脚本](https://github.com/jack19755/DevilInput/releases/download/v2.2.0/install.sh) 的校验值。
 
 ## Ubuntu 一键安装
 

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="72dp" android:height="72dp"
+    android:viewportWidth="72" android:viewportHeight="72">
+    <path android:pathData="M21,1H51Q71,1 71,21V51Q71,71 51,71H21Q1,71 1,51V21Q1,1 21,1Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="16" android:startY="0"
+                android:endX="48" android:endY="72" android:startColor="#F96133"
+                android:centerColor="#E54A27" android:endColor="#CF351F"/>
+        </aapt:attr>
+    </path>
+    <!-- The key deck doubles as the face and its space bar as a smile. -->
+    <path android:fillColor="#FFFDF7"
+        android:pathData="M12,32Q12,26 16,23Q13,18 14,12Q14.5,10 16,11.5Q21,17 30,19H42Q51,17 56,11.5Q57.5,10 58,12Q59,18 56,23Q60,26 60,32V43Q60,56 47,56H36L25,62Q23,63 23,61V56Q12,55 12,43Z"/>
+    <path android:fillColor="#E54A27"
+        android:pathData="M21,26H26Q27,26 27,27V31Q27,32 26,32H21Q20,32 20,31V27Q20,26 21,26Z
+            M33.5,26H38.5Q39.5,26 39.5,27V31Q39.5,32 38.5,32H33.5Q32.5,32 32.5,31V27Q32.5,26 33.5,26Z
+            M46,26H51Q52,26 52,27V31Q52,32 51,32H46Q45,32 45,31V27Q45,26 46,26Z
+            M21,36H26Q27,36 27,37V40Q27,41 26,41H21Q20,41 20,40V37Q20,36 21,36Z
+            M33.5,36H38.5Q39.5,36 39.5,37V40Q39.5,41 38.5,41H33.5Q32.5,41 32.5,40V37Q32.5,36 33.5,36Z
+            M46,36H51Q52,36 52,37V40Q52,41 51,41H46Q45,41 45,40V37Q45,36 46,36Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#DC4022"
+        android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M26,47Q36,50 46,47"/>
+</vector>

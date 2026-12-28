@@ -16,3 +16,13 @@ __pycache__/
 # Local copies of the published Release assets
 /DevilInput-*.tar.gz
 /SHA256SUMS
+
+# Android packages and local signing material
+*.apk
+*.apk.idsig
+*.p12
+*.keystore
+*.jks
+store.pass
+/android/local.properties
+/android/.cxx/

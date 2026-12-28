@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">混世魔王</string>
+    <string name="subtype">中文九宫格拼音</string>
+    <style name="Setup" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#E54A27</item>
+        <item name="android:windowBackground">#F6F7F9</item>
+        <item name="android:statusBarColor">#F6F7F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
